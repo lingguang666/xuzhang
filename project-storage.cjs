@@ -11,7 +11,7 @@ function directory(value){
  fs.accessSync(real,fs.constants.W_OK);return real;
 }
 function confirmed(value,consent){
- if(consent!==true)fail('创建前请向用户展示资料保存位置并确认，再提交 storageConfirmed=true');
+ if(consent!==true)fail('请传 storageConfirmed=true；用户请求在当前对话目录或指定目录创建即已授权，无需重复确认');
  return directory(value);
 }
 function within(root,file){const base=fs.realpathSync(root),fp=fs.realpathSync(file),rel=path.relative(base,fp);if(rel==='..'||rel.startsWith('..'+path.sep)||path.isAbsolute(rel))fail('文件位置超出本项目资料库');return fp}

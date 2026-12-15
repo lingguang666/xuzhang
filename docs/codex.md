@@ -1,46 +1,116 @@
-# 连接 Codex
+# 连接 Codex 与跨对话使用
 
-先启动续章。数据目录中会生成 `codex-mcp.toml`，内容已使用当前电脑的绝对路径；双击 Open-Data.cmd 找到它。
+## 一次性连接
 
-将文件中的 `[mcp_servers.xuzhang]` 和对应的 env 配置合并到 Codex 用户配置 `~/.codex/config.toml`。如果已经有同名配置，先备份，再更新那一段，不要重复添加或覆盖其他配置。本软件不会自动改动 Codex 配置。重新加载连接或重启 Codex。
+1. 解压运行包并双击 `Start-Xuzhang.cmd`，确认工作站能打开。
+2. 双击 `Open-Data.cmd`，在打开的数据目录找到 `codex-mcp.toml`。
+3. 将其中 `[mcp_servers.xuzhang]` 和 `[mcp_servers.xuzhang.env]` 两段合并到用户配置 `%USERPROFILE%\.codex\config.toml`。也可让 Codex 读取该文件并帮你合并。已有同名配置时先备份并更新该段，保留其他配置，不能重复添加。
+4. 重新加载MCP连接或重启Codex。在新对话说“通过续章列出项目”，能返回列表就连接成功。
 
-配置采用官方文档支持的 stdio `command`、`args` 和 `env` 字段：[OpenAI MCP 文档](https://developers.openai.com/codex/mcp)。command 指向运行包自带 Node，args 指向 mcp-server.js，XUZHANG_DATA_ROOT 与网页共用数据目录。移动软件后，重新启动并更新这份配置。
+配置使用启动器生成的绝对路径。`command` 指向运行包自带Node，`args` 指向mcp-server.js，`XUZHANG_DATA_ROOT` 是与网页相同的数据库目录。不要照抄别人的电脑路径。配置格式见 [官方MCP说明](https://developers.openai.com/codex/mcp)。
 
-首次对话可说：
+续章不会自动改动Codex配置，不捆绑个人skills、账号或模型。普通网页管理不要求API密钥。
 
-> 列出续章项目，选择“我的项目”，读取当前思路、最近讨论成果和待处理事项。不要替我确认批注或验收。
+## 新项目、新对话
 
-讨论结束可说：
-
-> 把本次讨论的选择、理由、未决问题、下一步和相关修改一起保存到续章。
-
-每条连接单独选择项目，网页切换不会替 AI 切换。AI 使用当前版本提交，冲突时应重新读取，不能强行覆盖。作者在网页验收。
-
-22 个工具覆盖项目选择、思路与蓝图、决定、素材检索、证据、主张关联、批注、文字修改、整组提交与读取差异。桌面网页和 MCP 使用同一 SQLite 库，MCP 可以在网页关闭时继续工作。
-
-Skills 由使用者自行安装调用；发行包没有捆绑个人 skill 文件、凭据或模型。
+在Codex选择创作文件夹并开始新对话，发送：
 
 
-## 直接在 Codex 新建论文（beta.2）
+可用模板：
 
-可以说：“在续章新建一个研究论文项目，叫‘我的第二篇论文’，保存我们刚讨论的目标、思路和草稿，选择这个新项目继续。”
+| templateId | 用途 |
+| --- | --- |
+| paper-research | 研究论文 |
+| paper-methods | 方法论文 |
+| paper-review | 综述论文 |
+| software-board | 编程轻量进度看板 |
 
-AI 使用 create_project，填写 name、templateId、goal，以及可选 sections（name、claim、draft 等）、paperContext、writingRequirements、openQuestions。没有给出的内容留空。创建返回唯一项目编号，默认只绑定当前 MCP 连接；其他连接和网页保持原项目。随后 read_project 读取后再修改。
+`create_project` 必须使用用户确认的 `projectDirectory` 和 `storageConfirmed: true`。不能从MCP服务所在目录猜测用户创作目录。素材保存到该文件夹下的 `续章资料/<项目编号>`，数据库仍在统一数据目录。返回 `workstationEntry` 是项目专用启动入口。
 
-get_current_project 可核对本连接目标。每次修改显式携带 projectId 与 revision，目标不匹配会拒绝。新连接默认未选择项目，不继承另一连接的选择。
+创建需要唯一 `requestId`，重试沿用同一请求和内容。同名项目默认提示已有项目，不自动合并；只有明确要求同名独立项目才允许。新项目不会继承旧正文、决定、素材或批注。
 
-每次新建使用唯一 requestId，网络重试沿用原编号，返回同一个项目。相同编号不能用于其他创建内容；同名项目默认提示已有编号，只有用户明确要求同名独立项目时才设置 allowSameName=true。selectCreated=false 表示只创建、不切换。重放旧创建请求不会把已选其他项目的连接切回去。
+## 换对话，继续已有项目
 
-网页通过“切换项目”查看新项目，不随 AI 的选择自动跳转。创建记录保存在统一 SQLite 数据库中，原始素材保存到用户确认的项目文件夹下，各项目独立；作品记录不会从旧项目复制。MCP 的选择边界是连接，客户端若复用同一连接则共享该选择，因此操作前应核对 get_current_project 和返回的项目编号。
+发送：
 
-## 创建时确认资料位置
+> 列出续章项目，找到并选择“我的项目”，核对编号后打开。这次要做的是【具体任务】。只读相关内容，完成后保存成果并更新进度，不重复创建项目。
 
-create_project 增加 projectDirectory（当前 Codex 工作文件夹的完整路径）和 storageConfirmed。AI 应先展示 `<工作文件夹>/续章资料/<独立项目编号>` 的保存方案，得到用户确认后提交 storageConfirmed=true。服务不会从 MCP 进程所在目录猜测当前创作目录；缺少确认或有效路径时不会创建项目。确认仅发生在项目初次创建，继续工作无需重复确认。
+普通讨论留在对话中。需要核对资料、提交修改或记录结论时再连接。已有明确记录约定的项目沿用约定。
 
-重试必须使用同一 requestId、内容及文件夹；换位置不能复用旧请求。返回 storageRoot 为实际资料路径，database 为讨论、批注及版本数据库路径。已有项目保持原资料位置，本功能不迁移旧项目。
+- 已绑定时用 `read_project(mode=current)` 核对项目和版本。未绑定时按需用 `read_project(mode=list)` 查编号，再用 `select_project` 取得当前版本。
+- 单纯记录结论时，给 `submit_discussion` 传 `noteOnly=true`、项目编号、最新版本、唯一请求编号、原因、标题和摘要。工作站沿用上一轮的待核问题和下一步。记录仍为待检查，不改变正文、批注或已采用决定。成功后核对回执即可。
+- 需要改待办或正文时，先核对相关记录再完整提交。不要把未读内容当作空白。编程项目使用 `save_software_design`。
 
-创建成功还会返回 workstationEntry，指向自动生成的 Windows 项目入口。请在交付时告知用户该位置；入口使用固定项目编号进入网页，不改变任何 MCP 连接的项目绑定。
+### 可选的精简工具列表
 
-## 在对话中打开工作站
+如果客户端会预加载全部工具，可在该连接的 `[mcp_servers.xuzhang.env]` 下加入 `XUZHANG_MCP_PROFILE = "notes"`，重新连接后生效。默认配置继续显示各模板常用工具。精简列表保留项目查找与选择、打开工作站、记录结论、编程设计读写和工具查询。
 
-MCP 保存成功只说明数据已写入，不说明网页服务正在运行。用户要求打开时：list_projects / select_project 明确本连接项目，调用 open_workstation(projectId)，再在浏览器打开返回的 url。该工具负责自动启动或复用服务，并检查数据库实例；不要直接打开写死的4318端口。服务已退出时重新调用，不沿用旧链接。升级后需重新加载 MCP，使客户端发现新增工具。
+需要编辑、批注或完整提交时先调用 `read_template_capabilities(view="interfaces",groups=["writing"])`，其他功能使用对应组。传空数组或重新选择项目恢复默认列表。精简列表依赖客户端支持工具列表动态刷新。
+
+绑定按MCP连接隔离，不按网页标签或聊天名称隔离。客户端复用连接时会共享选择，因此每次开始都核对目标。网页切换项目不替AI切换，AI选项目也不会自动切换所有网页。写入需项目编号、最新版本及唯一请求编号，冲突时重新读取，不能覆盖重试。
+
+## 打开网页与保存成果
+
+打开用 `open_workstation(projectId)`，它会启动或复用正确数据库的服务，再打开返回URL。不要猜固定端口。关网页不停止服务；Stop-Xuzhang停止后，再调用本工具或双击项目入口即可。
+
+续章不监听全部聊天。你可以说：
+
+> 把这条要求记到当前项目。完成工作后保存修改、验证依据和下一步，并更新进度。
+
+- 论文：按需读取思路和草稿，用 `submit_discussion` 保存整组讨论；`submit_draft` 修订正文、`reply_comment` 回复批注，作者确认保留给用户。
+- 编程：`read_project` 默认只给计数。先 `search_requirements` 定位，再 `read_requirement` 读单项；`update_requirement` 写任务及验证依据，`update_software_goal` 写目标和决定。系统只校验验证记录齐全，不替AI执行测试。
+
+默认不读所有历史。论文可通过 `task` 和 `nodeIds` 唤醒相关资料；需要时按项或段落读取。旧决定退出默认接续，但保留历史。
+
+## 版本与故障
+
+当前源码 MCP **1.16.0**，实际工具以客户端目录及 `read_paper_capabilities` 为准。升级后重新连接以加载新模板与工具。
+
+- 看不到续章工具：检查配置路径、重新连接或重启Codex。
+- 网页和AI看见不同项目/数据：核对项目编号及双方 `XUZHANG_DATA_ROOT`，不要重新建一份来掩盖问题。
+- 程序移动后：启动新版，重新合并生成的配置；旧项目入口引用旧位置，保留旧程序直到更新入口。
+- AI没有保存：请它调用写入工具并报告返回版本，“已讨论”不等于已入库。
+
+论文影响提醒的可选API预检查见 [使用说明](usage.md#ai-预检查影响提醒)。它不改变Codex当前模型，需要单独授权外发和费用，密钥在网页配置，不放进对话。
+
+### 引言成稿编排
+读取 read_project_section argument 的 introManuscript：source 是唯一当前论证；document 是独立段落安排和草稿。段落与问题卡允许多对多关联，连接词只表达已成立的逻辑。用 save_intro_manuscript 提交完整 document JSON、expectedBase 和最新 baseRevision；不调用 submit_draft 回填论文。旧 expression 不作为当前草稿。既有 MCP 进程需重连以加载新工具。
+
+### 双线论证与直接成稿（替代段落安排流程）
+argument.dualArgument提供两线规则、字段、汇合记录及缺失关联。两线同等重要，不能制造缺口；通过update_blueprint保存现有v2文档的dual字段，保留旧卡、全文和批注。汇合判断可为不能回应、必要性待建立或问题不同；核对两侧关联后记录basis，依据变化需复核。argument.introManuscript.convergence供成稿读取。直接保存独立草稿，无段落安排界面；旧paragraphs由保存端原样保留，不需AI提交。不得回填正文或自动验收。
+
+### 论文工作区按需读取
+read_argument_draft/read_supplement_notes及read_project_section返回短expectedBase/sourceSnapshot，保存时原样回传。方法章优先read_methods_workspace(stage=argument/manuscript/review)。历史用list_workspace_history及read_workspace_history按章节、类型、字段分页读取；不默认加载旧正文。read_project_section comments默认paper且排除deletedAt，核查意见指定commentScope=review，历史追溯显式includeDeleted=true。超过24000字符的上述读取返回packetId；用read_workspace_packet按nextOffset拼接完整JSON，缓存只在当前连接保留最近12包，过期重新读取。缓存内容为读取时不可变快照，写入仍核对版本，不能把目录或片段当完整内容。
+
+## 思路浏览
+章节任务与跨章依赖通过read_thought_map读取，AI使用propose_thought_map提出调整，用户在网页比较并采纳。详细接口与使用约定见 ../thought-map-guide.md。
+
+
+## 最新批注与文字颜色
+
+用户要求查看最新批注时，先 `list_comments`（默认全部来源，可按章节、paper/review、状态筛选），再 `read_comments` 按编号读取原话。目录摘要不能当成已读全文。完整分页结束才返回 cursor；同一上下文下将 cursor 作为下次 since，仅取新增/更新。无变化时 items 为空；已删除批注不返回，也不返回删除标记。新对话缺少旧内容时不带 since，重新读当前目录。pageToken 限当前连接，cursor 可跨连接复用，均绑定项目和筛选范围。
+
+`read_comments` 默认不返回历史回复、整份成稿快照；context 可选 paragraph/neighbors，replies 可选 latest/all；重复原稿段落去重。成稿批注按章节/小节定位，无法唯一定位会返回 contextNeedsRelocation，必须重新核对。knownVersions 填此前同一读取范围的 readVersion，不是用于写入的 version。
+
+依据批注修改时，将实际读取的 `{id, version}` 放入写入接口的 commentRefs。工作站在事务内校验批注仍有效且版本一致。读取不改处理状态，不代用户确认。超预算批注包在项目变化后失效，需重新读取。
+
+文字颜色：先 read_text_colors，kind=paragraph 时传 paragraphId；kind=manuscript 时传 nodeId，分节稿另传 sectionId。再 set_text_colors，带当前 revision、expectedVersion、requestId、reason 和 edits（quote、color；原稿重复文字可指定 start）。color 用 #RRGGBB，null 恢复原色。只改文字颜色，正文和写作方案保持不变。成稿引用须为唯一文字；正文变化后旧成稿颜色失效，重新读取再设置，避免错位。
+
+新建论文需与保存位置一起询问workflowMode：guided为argument-refinement（目标、材料与图表完整性、解释及论证）→argument-to-manuscript（承接有效论证、方案确认、成稿与复核）；flexible按用户当次任务处理，不强制阶段顺序。create_project缺少该选择将拒绝创建；旧项目兼容按guided读取，不自动改项目状态。
+
+草稿阅读预览支持红色删除线：手动选中文字后点击“红色删除线”或“取消删除线”。AI先read_text_strikes，后set_text_strikes，edits含quote与enabled（true添加、false取消），携带revision/expectedVersion/requestId。支持整章及sectionId分节，原文与文字颜色保留；原文变化后旧删除线停用，需要重新核对。
+
+## 独立书目与正文引用同步
+先 read_bibliography 读当前参考文献和章节目录，read_manuscript_section 按 nodeId/sectionId 读当前成稿；save_bibliography 携带 baseRevision、唯一 requestId、expectedText、text 和可选 edits，一次事务保存。任一原文或版本冲突整次回滚。保存后回读核验正文与书目并报告版本。接口不自动核验文献真实性或重编号；勿用 submit_draft 修改旧导入稿代替当前预览。更新后需要重新连接 MCP 才能发现新工具。
+
+
+## 当前目录创建（现行约定）
+用户要求创建新项目时，未另指定位置就使用当前对话环境提供的cwd，传projectDirectory与storageConfirmed=true。无需重复确认，也无需当前目录存在工作站数据库。MCP 在指定位置创建续章资料/续章.sqlite，按项目编号路由后续调用。移动后用 relocate_project 更新位置；在另一台已安装工作站的电脑，用 open_project_directory 登记已有目录，然后 select_project。不得用MCP进程cwd冒充对话目录。若客户端没有提供工作目录，才询问实际路径。此约定优先于上文旧的重复确认说明。
+
+## 按写作问题读取导师案例
+
+旧项目迁移请先读[项目迁移说明](project-migration.md)：`preview_project_migration` → `migrate_project` → `read_project_migration`。任务完成后才报告成功；可用 `verify_project_migration` 复核。该说明含其他对话可直接使用的提示词和配套命令行。旧项目拆库与独立库的打开/重定位是两种操作。
+
+导师案例保存在使用者本机。公开源码不含个人论文、导师批注、课堂笔记或学习记录。已有本地案例时，可用 `read_writing_cases` 先找相关标题，再按编号读一两例。
+
+在同一上下文已读取的案例，传 `knownVersions: {案例编号: version}`，未改变时只返回短回执。目录的 `indexVersion` 不会替代完整正文的 `version`。新对话缺少旧正文时不传已知版本。案例是写作方法参考，不是项目实验依据；使用后仍对照当前材料。更新程序后重新加载MCP连接，才能发现新增接口。

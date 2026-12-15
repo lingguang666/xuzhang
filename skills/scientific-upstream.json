@@ -1,0 +1,304 @@
+{
+  "repository": "K-Dense-AI/scientific-agent-skills",
+  "commit": "593377bb048752abb0152deab9fbb1083a6087df",
+  "files": [
+    {
+      "path": "skills/aeon/SKILL.md",
+      "sha": "2a08747d404a77c7dd7d46ce3e3688d998f36882",
+      "size": 14898
+    },
+    {
+      "path": "skills/aeon/references/anomaly_detection.md",
+      "sha": "125ac29845c32643efcf966b20dbbc064dad6773",
+      "size": 5805
+    },
+    {
+      "path": "skills/aeon/references/classification.md",
+      "sha": "a0e47bb12cf77944db28d91999f79600e3fe001f",
+      "size": 5584
+    },
+    {
+      "path": "skills/aeon/references/clustering.md",
+      "sha": "f178bc908d4cf228e26e56bcbaed560a70c008fc",
+      "size": 4458
+    },
+    {
+      "path": "skills/aeon/references/datasets_benchmarking.md",
+      "sha": "6e9b6dab1c4c81bdc8b142393308ab20f50a2527",
+      "size": 9826
+    },
+    {
+      "path": "skills/aeon/references/distances.md",
+      "sha": "3cc4065613992e0ce8b5f1b99af992f13e116b7c",
+      "size": 6994
+    },
+    {
+      "path": "skills/aeon/references/forecasting.md",
+      "sha": "5ba1a3800c717fcf8bf1f5c6e9eedaea9c1d6afc",
+      "size": 4547
+    },
+    {
+      "path": "skills/aeon/references/networks.md",
+      "sha": "4391e96d3317235d1dc83d17f6ebb9c0bff301d1",
+      "size": 9130
+    },
+    {
+      "path": "skills/aeon/references/regression.md",
+      "sha": "0c27dce3ef867f816ca39632fab4581ce229cf05",
+      "size": 4044
+    },
+    {
+      "path": "skills/aeon/references/segmentation.md",
+      "sha": "d046e1e54bd6a9b043d4e5c9c5456920a481189e",
+      "size": 6411
+    },
+    {
+      "path": "skills/aeon/references/similarity_search.md",
+      "sha": "58cffb780a1d84b4d1f13da6ad1992f46406d873",
+      "size": 4917
+    },
+    {
+      "path": "skills/aeon/references/transformations.md",
+      "sha": "9ce09ec5864a67e9e4d18882d1ed9a3fbb61a646",
+      "size": 8434
+    },
+    {
+      "path": "skills/exploratory-data-analysis/SKILL.md",
+      "sha": "c461f99dea057872298ce6f04e7c090a83d80d01",
+      "size": 14722
+    },
+    {
+      "path": "skills/exploratory-data-analysis/assets/report_template.md",
+      "sha": "cf651d8d360f702230d03c124a2ff0f5b2e2e97c",
+      "size": 7873
+    },
+    {
+      "path": "skills/exploratory-data-analysis/references/bioinformatics_genomics_formats.md",
+      "sha": "c82fb3679a4e7db3be07bf11c98666166e9b4605",
+      "size": 8977
+    },
+    {
+      "path": "skills/exploratory-data-analysis/references/chemistry_molecular_formats.md",
+      "sha": "40d5dff9437c596e79bf53d98ce5135e8d1bec49",
+      "size": 8732
+    },
+    {
+      "path": "skills/exploratory-data-analysis/references/general_scientific_formats.md",
+      "sha": "1fcfd35ac18b2caa932ca2009b987ae0b1261550",
+      "size": 12276
+    },
+    {
+      "path": "skills/exploratory-data-analysis/references/microscopy_imaging_formats.md",
+      "sha": "4159a6bd6aaeddbc5147b9e71ade65359fce13b2",
+      "size": 9305
+    },
+    {
+      "path": "skills/exploratory-data-analysis/references/proteomics_metabolomics_formats.md",
+      "sha": "f04246379bca90d2a8bf0e27633da55dfd276596",
+      "size": 9821
+    },
+    {
+      "path": "skills/exploratory-data-analysis/references/spectroscopy_analytical_formats.md",
+      "sha": "429ddc84592a6deee21c13b69d6ae16eefa972d3",
+      "size": 9555
+    },
+    {
+      "path": "skills/exploratory-data-analysis/scripts/__init__.py",
+      "sha": "7fb9dd8fa120dd2d00eb2be0c5a4c1c4349c908a",
+      "size": 69
+    },
+    {
+      "path": "skills/exploratory-data-analysis/scripts/_capabilities.py",
+      "sha": "9aa1327f23a58324baabb777c98a01b577787fa1",
+      "size": 20714
+    },
+    {
+      "path": "skills/exploratory-data-analysis/scripts/_common.py",
+      "sha": "d098fc4e0acf3a0f67c8a4f6596ba69e29388b1b",
+      "size": 14293
+    },
+    {
+      "path": "skills/exploratory-data-analysis/scripts/_structured.py",
+      "sha": "714ec59a5d187359c0a329c3d81b5b3196af9ee9",
+      "size": 14683
+    },
+    {
+      "path": "skills/exploratory-data-analysis/scripts/_tabular.py",
+      "sha": "5311d1a9aef4995210442792e6a75221e8ad60f1",
+      "size": 32782
+    },
+    {
+      "path": "skills/exploratory-data-analysis/scripts/capability_manifest.py",
+      "sha": "a1ee36326ea6889b38428714283ce2f4952db461",
+      "size": 5433
+    },
+    {
+      "path": "skills/exploratory-data-analysis/scripts/distribution_sensitivity.py",
+      "sha": "f8db91f4b7391152ae2b808387d67543bf52bb38",
+      "size": 3304
+    },
+    {
+      "path": "skills/exploratory-data-analysis/scripts/eda_analyzer.py",
+      "sha": "40781abbc7879354c3430fc6f35ebad2331f195e",
+      "size": 10547
+    },
+    {
+      "path": "skills/exploratory-data-analysis/scripts/image_inspector.py",
+      "sha": "a051fd39b64f3d511e3b764eda78b9f72d776db4",
+      "size": 7931
+    },
+    {
+      "path": "skills/exploratory-data-analysis/scripts/missingness_leakage_audit.py",
+      "sha": "af3f1e98588547674dbfc6bc56644fe749b747c8",
+      "size": 3904
+    },
+    {
+      "path": "skills/exploratory-data-analysis/scripts/report_scaffold.py",
+      "sha": "a816e5f422078b7fddbe6bd4c465422c9a5ea651",
+      "size": 4247
+    },
+    {
+      "path": "skills/exploratory-data-analysis/scripts/sequence_inspector.py",
+      "sha": "66e985e15ef369ba26cbdd65cc2a6ec4460d7a0c",
+      "size": 8621
+    },
+    {
+      "path": "skills/exploratory-data-analysis/scripts/tabular_profile.py",
+      "sha": "874ef86b871eb72b8f95a87cfc4cad29f72be148",
+      "size": 3077
+    },
+    {
+      "path": "skills/scientific-visualization/SKILL.md",
+      "sha": "44ea38c24fb5015535254bfd9b5ae9a856195408",
+      "size": 15478
+    },
+    {
+      "path": "skills/scientific-visualization/assets/color_palettes.py",
+      "sha": "2a23b6854c4f1ec3c4a3c2f19c749cb4009d2a7d",
+      "size": 6756
+    },
+    {
+      "path": "skills/scientific-visualization/assets/nature.mplstyle",
+      "sha": "7b3ff8795e4b4e0704bcb99c6cad0efd5290c047",
+      "size": 1624
+    },
+    {
+      "path": "skills/scientific-visualization/assets/presentation.mplstyle",
+      "sha": "ea20c3151e2f339728d9a0a3f926953f993cda18",
+      "size": 1465
+    },
+    {
+      "path": "skills/scientific-visualization/assets/publication.mplstyle",
+      "sha": "d59fbf564e377a6021af28c284b463f72cad7237",
+      "size": 1822
+    },
+    {
+      "path": "skills/scientific-visualization/assets/publisher_profiles.json",
+      "sha": "dd4ac2c025c805bcf4ab5e610a23f64dfbf162c8",
+      "size": 10870
+    },
+    {
+      "path": "skills/scientific-visualization/references/color_palettes.md",
+      "sha": "e76e90618da3957695b0e0e7737619660e5ce23e",
+      "size": 9094
+    },
+    {
+      "path": "skills/scientific-visualization/references/journal_requirements.md",
+      "sha": "a178c097fdfd91fa01a49ea525286bd096435f06",
+      "size": 11200
+    },
+    {
+      "path": "skills/scientific-visualization/references/matplotlib_examples.md",
+      "sha": "aa21fb278521a2fdca653ef8e6afeb94a9b23504",
+      "size": 12165
+    },
+    {
+      "path": "skills/scientific-visualization/references/publication_guidelines.md",
+      "sha": "06c0f1806b583f8d9026419576f881c80875d896",
+      "size": 12853
+    },
+    {
+      "path": "skills/scientific-visualization/references/sources.md",
+      "sha": "0bc86e21968124b52f88863f68a647357d582db1",
+      "size": 10697
+    },
+    {
+      "path": "skills/scientific-visualization/scripts/_common.py",
+      "sha": "62202d7a8f12154ce9d57c0fee51d0961eb98628",
+      "size": 4618
+    },
+    {
+      "path": "skills/scientific-visualization/scripts/export_plan.py",
+      "sha": "19a1e5617afeef04165b15c91e4680a55f11c544",
+      "size": 19682
+    },
+    {
+      "path": "skills/scientific-visualization/scripts/figure_export.py",
+      "sha": "4923ecfc4736c477449fa377a3b1ccbb93e50132",
+      "size": 23652
+    },
+    {
+      "path": "skills/scientific-visualization/scripts/image_metadata.py",
+      "sha": "1e818a12beb2dfccd1b39c602baa27ee7a6cf694",
+      "size": 26596
+    },
+    {
+      "path": "skills/scientific-visualization/scripts/palette_audit.py",
+      "sha": "e12e158db2098b3e3c7c976bf6889de81069bf52",
+      "size": 11654
+    },
+    {
+      "path": "skills/scientific-visualization/scripts/style_presets.py",
+      "sha": "2c9aec0dbb599e8773fdd11e8261064ae455ea0a",
+      "size": 16173
+    },
+    {
+      "path": "skills/scientific-visualization/scripts/style_preview.py",
+      "sha": "686d6684398dc68c0ac48a7e21358cea55fd00a6",
+      "size": 7762
+    },
+    {
+      "path": "skills/statistical-analysis/SKILL.md",
+      "sha": "4ea7453a12e63f0dbc31d7a47ed41fe3ff4c4c1a",
+      "size": 23585
+    },
+    {
+      "path": "skills/statistical-analysis/references/assumptions_and_diagnostics.md",
+      "sha": "08fa85f9709297dcad84bfbb138b94df7692685c",
+      "size": 14654
+    },
+    {
+      "path": "skills/statistical-analysis/references/bayesian_statistics.md",
+      "sha": "e78e65e190fd3a68034f0e1b1706383eb0888022",
+      "size": 14557
+    },
+    {
+      "path": "skills/statistical-analysis/references/effect_sizes_and_power.md",
+      "sha": "44d0c74e9d9d416485b2d7a8f56010494d907bcc",
+      "size": 20907
+    },
+    {
+      "path": "skills/statistical-analysis/references/reporting_standards.md",
+      "sha": "38e0ccd4b1d835504f70a1cea3a6526667fe890a",
+      "size": 21469
+    },
+    {
+      "path": "skills/statistical-analysis/references/test_selection_guide.md",
+      "sha": "c518d9e57aee5f8713d153cdc6fe154a9293a9e7",
+      "size": 6950
+    },
+    {
+      "path": "skills/statistical-analysis/scripts/assumption_checks.py",
+      "sha": "a55993050ec75027fc7e9b465b4c0b718548b198",
+      "size": 18387
+    },
+    {
+      "path": "LICENSE.md",
+      "sha": "eb246475fd5a66b9bb56176f3a718984632dd98d",
+      "size": 1068
+    }
+  ],
+  "localAdaptations": [
+    "Moved each SKILL.md compatibility frontmatter field into body for installed Codex validator; all other upstream content retained."
+  ]
+}

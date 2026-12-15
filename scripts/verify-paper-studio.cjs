@@ -1,0 +1,43 @@
+'use strict';
+const fs=require('fs'),path=require('path'),assert=require('assert/strict'),os=require('os');
+const root=fs.mkdtempSync(path.join(os.tmpdir(),'paper-studio-'));
+process.env.XUZHANG_CATALOG_ROOT=process.env.XUZHANG_DATA_ROOT=process.env.XUZHANG_WIKI_ROOT=root;
+const id='p-023456789abcdef0',studio=require('../paper-studio'),learn=require('../comment-learning'),store=require('../store').openStore(root);
+store.addProject({id,name:'paper',input:require('../paper-presets').template('paper-research')});
+function edit(fn,ai=false){
+ const {revision,state}=store.get(id),requestId='paper-studio-'+revision;
+ if(ai)store.mutate(id,revision,requestId,{},fn);
+ else{fn(state);store.save({id,state,baseRevision:revision,requestId})}
+ return store.get(id).state;
+}
+const key=JSON.stringify(['I-0','']),old='热失控发生后，旧结论。热失控是本段主题。';
+const set=(s,text)=>{s.paperWorkflow||={version:1,active:'argument',nodes:{},history:[]};s.paperWorkflow.nodes['I-0']={...s.paperWorkflow.nodes['I-0'],introManuscript:{draft:text}}};
+const current=()=>store.get(id).state,mark=s=>s.latestManuscriptMarks[key];
+edit(s=>set(s,old),true);
+const note=(id,marked)=>({id,text:'将此处换成新发现',quote:'旧结论',segments:[],author:'我',status:'todo',workflowNode:'I-0',workflowStage:'manuscript',workflowTarget:{key:'rendered-draft',sectionId:'',previewSnapshot:old,start:old.indexOf('旧'),end:old.indexOf('旧')+3},learningMarked:marked});
+edit(s=>s.comments.push(note('keep',true),note('skip',false),{id:'no-text',text:'已满意',segments:[],status:'todo',learningMarked:true,author:'我'}));
+const updated=old.replace('旧结论','新发现');
+const ai=edit(s=>set(s,updated),true);
+assert.deepEqual(mark(ai).ranges.map(([a,b])=>updated.slice(a,b)),['新发现']);
+const words=studio.candidates(ai);assert(words.some(w=>w.term==='热失控'&&w.count===2));
+const manual=edit(s=>set(s,'观察到'+updated));
+assert.deepEqual(mark(manual).ranges.map(([a,b])=>('观察到'+updated).slice(a,b)),['新发现']);
+const after=edit(s=>{for(const c of s.comments)s.overrides[c.id]={...s.overrides[c.id],deletedAt:new Date().toISOString()}});
+assert.deepEqual(after.latestAIEdit,ai.latestAIEdit);
+const cases=learn.cases(store,id).items;
+console.log('retained',cases.map(c=>[c.id,c.result?.text,c.accepted]));
+assert(!cases.some(x=>x.id==='skip'));
+assert.equal(cases.find(x=>x.id==='keep').accepted.text,'新发现');
+assert.equal(cases.find(x=>x.id==='no-text').accepted.by,'user-deletion');
+const deleted=edit(s=>set(s,'观察到'+updated.replace('新发现','')),true);
+assert.equal(deleted.latestAIEdit.summary[0].removed,'新发现');assert.equal(mark(deleted).ranges.length,0);
+assert.equal(learn.cases(store,id).items.find(x=>x.id==='keep').accepted.text,'新发现');
+const library=require('../paper-expressions').library,item={section:'引言',task:'说明进展',text:'对照组研究发现……'};
+library({op:'add',item});
+assert.equal(studio.compose({}, {part:'引言'}).expressions[0].text,item.text);
+assert(!studio.compose({}, {part:'材料与方法'}).expressions.some(x=>x.text===item.text));
+assert(!library({op:'remove',item}).length);
+store.close();const reopened=require('../store').openStore(root);
+assert.equal(reopened.get(id).state.latestAIEdit.summary[0].removed,'新发现');
+assert.equal(learn.cases(reopened,id).items.find(x=>x.id==='keep').accepted.text,'新发现');reopened.close();
+console.log('PASS AI only, manual rebase, deletion, satisfaction, restart');

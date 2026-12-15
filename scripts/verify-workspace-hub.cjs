@@ -1,0 +1,7 @@
+'use strict';
+const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
+const events=[],modal={open:true,close(){this.open=false},querySelector:()=>true},notices=[];let renders=0,reloads=0;
+const c={document:{addEventListener:(type,fn,capture)=>events.push({fn,capture})},$:()=>modal,shell(){renders++},softwareProject:()=>false,hasOpenInputs:()=>modal.open,composer:false,fmFlush:()=>true,flushSaves:async()=>{},syncBusy:false,syncError:'',pending:{},location:{reload(){reloads++}},toast:t=>notices.push(t),pw:{},pwSave(){},window:{scrollTo(){}},btn:()=>'',currentId:()=> 'P',Promise};
+vm.createContext(c);vm.runInContext(fs.readFileSync(require.resolve('../workspace-hub-ui.js'),'utf8'),c);
+async function click(action){const button={dataset:{action},closest:()=>modal};const e={target:{closest:selector=>selector==='[data-action]'||selector==='[data-action="'+action+'"]'?button:null}};for(const x of events.filter(x=>x.capture))await x.fn(e);for(const x of events.filter(x=>!x.capture))await x.fn(e);}
+(async()=>{await click('wh-reload');assert.equal(reloads,1);assert(!modal.open);modal.open=true;c.pending={P:{}};await click('wh-reload');assert.equal(reloads,1);assert(notices.length);c.pending={};modal.open=true;await click('remote-load');assert(!modal.open);console.log('PASS tools dialog closes before existing input guards; clean reload allowed; pending writes block reload');})().catch(e=>{console.error(e);process.exitCode=1});

@@ -3,7 +3,7 @@ function currentParagraphs(source,state){return source.paragraphs.map(p=>({...p,
 function applyDraft(state,source,args){
  const paragraphs=currentParagraphs(source,state),byId=new Map(paragraphs.map(p=>[p.id,p]));
  if(new Set(args.edits.map(e=>e.paragraphId)).size!==args.edits.length)throw Error('同一段落不能重复提交');
- const all=[...source.comments,...state.comments].map(c=>({...c,...state.overrides[c.id]}));
+ const all=[...source.comments,...state.comments].map(c=>({...c,...state.overrides[c.id]})).filter(c=>!c.deletedAt);
  for(const e of args.edits){const p=byId.get(e.paragraphId);if(!p)throw Error('段落不存在：'+e.paragraphId);if(p.text!==e.expectedText)throw Error('原文与预期不一致，请重新读取：'+e.paragraphId);if(p.maths?.length)throw Error('此段含公式，需要专门处理公式，不能作为普通文字覆盖');if(e.text===p.text)throw Error('正文没有变化：'+e.paragraphId)}
  const editedIds=new Set(args.edits.map(e=>e.paragraphId));
  for(const id of args.commentIds){const c=all.find(c=>c.id===id);if(!c)throw Error('批注不存在：'+id);if(!c.segments.some(s=>editedIds.has(s.block)))throw Error('关联批注不在本次修改段落中：'+id)}

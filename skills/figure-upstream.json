@@ -1,0 +1,11 @@
+{
+  "academic-figure-skill": {
+    "repo": "TingxiYu/academic-figure-skill",
+    "tree": "1df9940dd01ac939f072b12fe28d6353b79b90f9"
+  },
+  "publication-chart-skill": {
+    "repo": "Galaxy-Dawn/publication-chart-skill",
+    "tree": "4298fee11554de95038a4d9c303929eb5a5276fb"
+  },
+  "notes": "105 upstream text/code files verified against Git blob SHA1; binary demo gallery omitted. Entry metadata and workstation routing adapted; original entry retained in references/upstream-skill.md."
+}

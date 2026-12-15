@@ -2,7 +2,7 @@
 const crypto=require('node:crypto');
 const digest=x=>crypto.createHash('sha256').update(JSON.stringify(x)).digest('hex').slice(0,24);
 const key=t=>t.kind+':'+t.id;
-function sourceFor(store,s){
+function sourceFor(store,s){if(s.importedDocument)return s.importedDocument;if(require('./drama-script').isDrama(s))return require('./drama-script').source(s);
  if(s.project)return {paragraphs:s.project.input.内容.flatMap((n,i)=>[{id:'import-'+i,text:n.名称},...(n.草稿||'（这一部分尚无草稿）').split(/\n\s*\n/).map((text,j)=>({id:'import-'+i+'-'+j,text}))]),comments:[]};
  const rows=store.db.prepare('SELECT body FROM sources').all();if(rows.length!==1)throw Error('源论文版本不唯一或缺失');return JSON.parse(rows[0].body);
 }
@@ -11,7 +11,7 @@ function targets(s,source){return new Map([
  ...s.knowledge.map(k=>['decision:'+k.id,k.title]),
  ...Object.values(s.claimLinks||{}).map(c=>['claim:'+c.id,c.id==='paper'?'全篇核心主张':'章节分论点 '+c.id]),
  ...source.paragraphs.map(p=>['paragraph:'+p.id,(s.manuscript?.edits?.[p.id]?.text??p.text).slice(0,60)]),
- ...[...source.comments,...s.comments].map(c=>['comment:'+c.id,c.quote||c.text])]);}
+ ...require('./comment-feed').collect(s,source).map(c=>['comment:'+c.id,(c.quote||c.text||c.id).slice(0,100)])]);}
 function validateTargets(list,s,source){if(!Array.isArray(list)||list.length>100)throw Error('关联位置最多100项');const known=targets(s,source);for(const t of list)if(!t||!known.has(key(t)))throw Error('关联位置不存在：'+(t?.id||''));}
 function evidenceStatus(e,s,source,assets){
  if(e.sourceType==='paragraph'){const p=source.paragraphs.find(p=>p.id===e.sourceId);if(!p)return '来源段落已不存在';const text=s.manuscript?.edits?.[p.id]?.text??p.text;return text===e.sourceText?'位置已核对':'来源正文已变化，需重新核对';}
@@ -48,7 +48,7 @@ function perform(s,a,ctx){
 // Only explicit links are followed. A reminder asks for inspection, not automatic rewriting.
 function reconcile(old,s,revision,source){
  s.impacts=structuredClone(s.impacts||[]);const graph=new Map(),labels=targets(s,source);
- const edge=(from,to)=>{const k=key(from);if(!graph.has(k))graph.set(k,[]);if(!graph.get(k).some(x=>key(x)===key(to)))graph.get(k).push(to)};
+ const edge=(from,to)=>{if(to.kind==='comment'&&!labels.has(key(to)))return;const k=key(from);if(!graph.has(k))graph.set(k,[]);if(!graph.get(k).some(x=>key(x)===key(to)))graph.get(k).push(to)};
  for(const v of [old,s]){
   for(const c of Object.values(v.claimLinks||{})){labels.set('claim:'+c.id,c.id==='paper'?'全篇核心主张':'章节分论点 '+c.id);if(c.id!=='paper')edge({kind:'blueprint',id:c.id},{kind:'claim',id:c.id});for(const id of [...c.support,...c.counter])edge({kind:'evidence',id},{kind:'claim',id:c.id});for(const id of c.nodes)edge({kind:'claim',id:c.id},{kind:'blueprint',id});for(const id of c.paragraphs)edge({kind:'claim',id:c.id},{kind:'paragraph',id});}
 
@@ -56,7 +56,7 @@ function reconcile(old,s,revision,source){
   for(const e of v.evidence||[]){for(const t of e.targets)edge({kind:'evidence',id:e.id},t);if(e.sourceType==='paragraph')edge({kind:'paragraph',id:e.sourceId},{kind:'evidence',id:e.id});labels.set('evidence:'+e.id,e.title);}
   for(const n of v.blueprint.nodes){if(n.anchor)edge({kind:'blueprint',id:n.id},{kind:'paragraph',id:n.anchor});for(const id of n.comments)edge({kind:'blueprint',id:n.id},{kind:'comment',id});}
  }
- for(const c of [...source.comments,...s.comments].map(c=>({...c,...s.overrides[c.id]})))for(const seg of c.segments||[])edge({kind:'paragraph',id:seg.block},{kind:'comment',id:c.id});
+ for(const c of require('./comment-feed').collect(s,source))for(const seg of c.segments||[])edge({kind:'paragraph',id:seg.block},{kind:'comment',id:c.id});
  const changes=[];
  const fields=(x,names)=>names.map(n=>x?.[n]);
  const compare=(before,after,kind,names)=>{for(const b of before){const n=after.find(x=>x.id===b.id);if(JSON.stringify(fields(b,names))!==JSON.stringify(fields(n,names)))changes.push({kind,id:b.id,title:b.title||b.part||b.id});}};
@@ -67,6 +67,7 @@ function reconcile(old,s,revision,source){
  if(JSON.stringify(old.paper)!==JSON.stringify(s.paper)&&s.claimLinks?.paper)changes.push({kind:'claim',id:'paper',title:'全篇核心主张'});
  if(old.blueprint.goal!==s.blueprint.goal||JSON.stringify(old.paper)!==JSON.stringify(s.paper))for(const n of s.blueprint.nodes)changes.push({kind:'blueprint',id:n.id,title:old.blueprint.goal!==s.blueprint.goal?'作品目标':'论文思路与规则'});
  for(const p of source.paragraphs)if((old.manuscript?.edits?.[p.id]?.text??p.text)!==(s.manuscript?.edits?.[p.id]?.text??p.text))changes.push({kind:'paragraph',id:p.id,title:'正文 '+p.id});
- for(const change of changes){const visited=new Set([key(change)]),queue=[{item:change,path:[key(change)]}];while(queue.length){const {item,path}=queue.shift();for(const t of graph.get(key(item))||[]){if(visited.has(key(t)))continue;visited.add(key(t));const chain=[...path,key(t)];queue.push({item:t,path:chain});const id='A-'+digest([revision,key(change),key(t)]);if(!s.impacts.some(i=>i.id===id))s.impacts.push({id,revision,source:{kind:change.kind,id:change.id},target:t,title:labels.get(key(t))||t.id,reason:change.title+'发生变化；请检查关联内容是否仍成立',chain,pathLabels:chain.map(k=>labels.get(k)||k),status:'open',createdAt:new Date().toISOString()});}}}
+ const known=new Set(s.impacts.map(i=>i.id));
+ for(const change of changes){const visited=new Set([key(change)]),queue=[{item:change,path:[key(change)]}];while(queue.length){const {item,path}=queue.shift();for(const t of graph.get(key(item))||[]){if(visited.has(key(t)))continue;visited.add(key(t));const chain=[...path,key(t)];queue.push({item:t,path:chain});const id='A-'+digest([revision,key(change),key(t)]);if(known.has(id))continue;known.add(id);s.impacts.push({id,revision,source:{kind:change.kind,id:change.id},target:t,title:labels.get(key(t))||t.id,reason:change.title+'发生变化；请检查关联内容是否仍成立',chain,pathLabels:chain.map(k=>labels.get(k)||k),status:'open',createdAt:new Date().toISOString()});}}}
 }
 module.exports={sourceFor,targets,validateTargets,perform,reconcile,evidenceStatus};

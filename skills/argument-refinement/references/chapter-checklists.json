@@ -1,0 +1,167 @@
+{
+  "version": "2026-10-24.1",
+  "groups": {
+    "common": {
+      "title": "通用检查",
+      "origin": "自建检查",
+      "items": [
+        {
+          "id": "common.goal",
+          "text": "本章回答的问题与已确认全文目标一致"
+        },
+        {
+          "id": "common.terms",
+          "text": "首次出现的对象、术语、参数、缩写和单位已交代"
+        },
+        {
+          "id": "common.scope",
+          "text": "主张未超出证据范围，推断与观察已区分"
+        },
+        {
+          "id": "common.flow",
+          "text": "前提、段落衔接与图表引用顺序清楚"
+        }
+      ]
+    },
+    "abstract": {
+      "title": "标题、摘要与关键词",
+      "origin": "自建检查",
+      "items": [
+        {
+          "id": "abstract.title",
+          "text": "标题准确覆盖研究对象、问题和实际范围"
+        },
+        {
+          "id": "abstract.abstract",
+          "text": "摘要交代问题、方法、主要发现及意义，能独立理解"
+        },
+        {
+          "id": "abstract.numbers",
+          "text": "摘要数值及结论与正文一致，没有新增结果"
+        },
+        {
+          "id": "abstract.keywords",
+          "text": "关键词准确、核心术语一致，符合目标投稿要求"
+        }
+      ]
+    },
+    "intro": {
+      "title": "引言",
+      "origin": "依据课堂讲解自建",
+      "items": [
+        {
+          "id": "intro.problem",
+          "text": "研究问题与研究必要性明确"
+        },
+        {
+          "id": "intro.literature",
+          "text": "文献评价有具体来源，说明已有研究解决到哪里"
+        },
+        {
+          "id": "intro.gap",
+          "text": "研究不足与本文贡献逐项对应"
+        },
+        {
+          "id": "intro.bridge",
+          "text": "各段有衔接，结尾明确本文任务且不夸大创新"
+        }
+      ]
+    },
+    "methods": {
+      "title": "材料与方法",
+      "origin": "课堂清单整理：写作照片第4页",
+      "items": [
+        {
+          "id": "methods.collection",
+          "text": "研究类型、材料及数据收集过程交代完整"
+        },
+        {
+          "id": "methods.analysis",
+          "text": "处理、分析方法与工具及选择原因明确"
+        },
+        {
+          "id": "methods.reproduce",
+          "text": "关键参数、定义、条件与步骤足以理解和复现"
+        },
+        {
+          "id": "methods.target",
+          "text": "方法能够回答研究目标，介绍详略适当"
+        }
+      ]
+    },
+    "results": {
+      "title": "结果与讨论",
+      "origin": "课堂清单整理：写作照片第9页",
+      "items": [
+        {
+          "id": "results.claim",
+          "text": "先形成分析后的研究判断，正文有清楚的中心句"
+        },
+        {
+          "id": "results.evidence",
+          "text": "主要判断对应具体数据、图表或观察，保留关键反例"
+        },
+        {
+          "id": "results.explain",
+          "text": "解释关键现象、转折与差异，不能只复述趋势或报数"
+        },
+        {
+          "id": "results.meaning",
+          "text": "说明判断对研究问题的意义，推断不冒充实证"
+        },
+        {
+          "id": "results.structure",
+          "text": "承接已确认整体证据结构，避免逐指标割裂叙述"
+        }
+      ]
+    },
+    "conclusion": {
+      "title": "结论",
+      "origin": "课堂要素整理：写作照片第11—12页",
+      "items": [
+        {
+          "id": "conclusion.answer",
+          "text": "明确回答研究问题，分主题突出主要发现"
+        },
+        {
+          "id": "conclusion.independent",
+          "text": "独立可读，概括必要背景和方法而不重复正文"
+        },
+        {
+          "id": "conclusion.contribution",
+          "text": "交代研究意义，没有无数据支持的新结论"
+        },
+        {
+          "id": "conclusion.limits",
+          "text": "适用条件如实交代，未来方向与不足按需写而非强制凑项"
+        }
+      ]
+    },
+    "figures": {
+      "title": "图表",
+      "origin": "课堂清单整理：制图照片第16、18—19页",
+      "items": [
+        {
+          "id": "figures.source",
+          "text": "原始素材、可编辑来源与成图可追溯，未篡改实验内容"
+        },
+        {
+          "id": "figures.readable",
+          "text": "最终排版尺寸下文字、曲线、标注可读，配色与单位一致"
+        },
+        {
+          "id": "figures.caption",
+          "text": "图注解释对象、条件、图例及子图，正文引用正确"
+        },
+        {
+          "id": "figures.render",
+          "text": "工作站预览和原图实际可打开，不能仅凭图片编号判通过"
+        },
+        {
+          "id": "figures.spec",
+          "text": "导出规格符合本项目目标要求，不套用固定TIFF或dpi"
+        }
+      ]
+    }
+  }
+}

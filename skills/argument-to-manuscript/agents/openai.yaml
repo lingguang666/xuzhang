@@ -1,0 +1,4 @@
+interface:
+  display_name: "论证到成稿"
+  short_description: "结合章节特殊规则，将论证与证据转成单章或全文草稿，并检查逻辑、复现与跨章一致性"
+  default_prompt: "使用 $argument-to-manuscript 读取当前各章规则和论证，将指定章节转成独立草稿，完成逐章与全文检查，不回填正式正文。"

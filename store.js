@@ -2,24 +2,40 @@
 const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto');
 const {DatabaseSync}=require('node:sqlite');
 const relations=require('./relations');
+const archive=require('./project-archive');
+const transitions=require('./state-transition');
+const commentLearning=require('./comment-learning');
 const paperPresets=require('./paper-presets');
 const hash=s=>crypto.createHash('sha256').update(s).digest('hex');
 const error=(message,status=400)=>Object.assign(new Error(message),{status});
-function initialState(m){return {...(paperPresets.initial(m.input)?{paper:paperPresets.initial(m.input)}:{}),project:m,comments:[],overrides:{},colors:[],knowledge:[...(m.input.写作要求||[]).map((s,i)=>({id:'R'+i,kind:'写作原则',title:s,body:s,source:'初始化模板',anchor:'',status:'待核对'})),...(m.input.未决问题||[]).map((s,i)=>({id:'Q'+i,kind:'待讨论',title:s,body:s,source:'初始化模板',anchor:'',status:'待核对'}))],events:[],blueprint:{goal:m.input.目标,nodes:m.input.内容.map((n,i)=>({id:'I-'+i,part:n.名称,title:n.标题||n.名称,question:n.问题||'',claim:n.核心表达||'',evidence:n.依据||'',logic:n.推理||'',expression:n.表达方式||'',anchor:'import-'+i+'-0',comments:[]})),changes:[],drafts:{}}};}
+function initialState(m){return {...(m.input.模板==='drama-board'?{drama:require('./drama-script').initial(m.input)}:{}),...(['software-board','drama-board'].includes(m.input.模板)?{software:require('./software-board').initial(m.input)}:{}),...(paperPresets.initial(m.input)?{paper:paperPresets.initial(m.input)}:{}),project:m,comments:[],overrides:{},colors:[],knowledge:[...(m.input.写作要求||[]).map((s,i)=>({id:'R'+i,kind:'写作原则',title:s,body:s,source:'初始化模板',anchor:'',status:'待核对'})),...(m.input.未决问题||[]).map((s,i)=>({id:'Q'+i,kind:'待讨论',title:s,body:s,source:'初始化模板',anchor:'',status:'待核对'}))],events:[],blueprint:{goal:m.input.目标,nodes:m.input.内容.map((n,i)=>({id:'I-'+i,part:n.名称,title:n.标题||n.名称,question:n.问题||'',claim:n.核心表达||'',evidence:n.依据||'',logic:n.推理||'',expression:n.表达方式||'',anchor:'import-'+i+'-0',comments:[]})),changes:[],drafts:{}}};}
 function validateState(id,s){
  if(!/^(demo|p-[a-f0-9]{16})$/.test(id))throw error('无效项目标识');
  if(!s||!Array.isArray(s.comments)||!Array.isArray(s.colors)||!Array.isArray(s.knowledge)||!Array.isArray(s.events)||!s.overrides||!s.blueprint||!Array.isArray(s.blueprint.nodes)||!s.blueprint.nodes.length||typeof s.blueprint.goal!=='string')throw error('项目状态不完整');
+ if(s.thoughtMap){require('./thought-map').validate(s.thoughtMap.document);if(!Array.isArray(s.thoughtMap.history)||!Array.isArray(s.thoughtMap.proposals))throw error('思路记录无效');for(const p of s.thoughtMap.proposals)require('./thought-map').validate(p.document);}
+ for(const n of Object.values(s.paperWorkflow?.nodes||{}))if(n.researchJudgment){require('./research-judgment').validate(n.researchJudgment.document);if(!Array.isArray(n.researchJudgment.history))throw error('研判历史无效');}
+ if(s.presentation)require('./presentation-workspace').validate(s,s.presentation);
+ if(s.paperStudio!==undefined)require('./paper-studio').validate(s.paperStudio);
+ if(s.terminology!==undefined)require('./terminology').validate(s.terminology);
  if(s.paper)paperPresets.validate(s.paper);
+ if(s.paperWorkflow){paperPresets.workflowValidate(s.paperWorkflow);for(const node of Object.values(s.paperWorkflow.nodes||{})){
+   if(node.explanationDraft)require('./argument-draft').validate(node.explanationDraft);
+   if(node.materialAnalysis!==undefined){
+    if(!Array.isArray(node.materialAnalysis)||new Set(node.materialAnalysis.map(x=>x.id)).size!==node.materialAnalysis.length)throw Error('章节资料分析编号无效或重复');
+    node.materialAnalysis.forEach(require('./material-analysis').validate);
+   }
+  }}
+ paperPresets.validateOrganization(s);
  if((s.project?.id||'demo')!==id)throw error('项目身份不一致');
  if(s.blueprint.nodes.some(n=>!n||typeof n.id!=='string'||typeof n.part!=='string'||typeof n.title!=='string'||!Array.isArray(n.comments)))throw error('章节记录不完整');
  if(new Set(s.blueprint.nodes.map(n=>n.id)).size!==s.blueprint.nodes.length)throw error('章节编号重复');
  if(!Array.isArray(s.blueprint.changes)||!s.blueprint.drafts)throw error('蓝图记录不完整');
- if(Buffer.byteLength(JSON.stringify(s))>15*1024*1024)throw error('项目状态超过15MB',413);
+
 }
-function openStore(root,{sourceFile}={}){
+function openStore(root,{sourceFile,skipLegacyImport=false}={}){
  fs.mkdirSync(root,{recursive:true});
- const dbPath=path.join(root,'续章.sqlite'), db=new DatabaseSync(dbPath,{timeout:5000});
- db.exec(`PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL; PRAGMA foreign_keys=ON;
+ const dbPath=path.join(root,'续章.sqlite');let db;try{db=new DatabaseSync(dbPath,{timeout:30000})}catch(e){throw require('./storage-diagnostics.cjs').openError(e,dbPath,'项目数据库')}
+ db.exec(`PRAGMA busy_timeout=30000; PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL; PRAGMA foreign_keys=ON;
  CREATE TABLE IF NOT EXISTS projects(id TEXT PRIMARY KEY,manifest TEXT NOT NULL);
  CREATE TABLE IF NOT EXISTS states(id TEXT PRIMARY KEY,revision INTEGER NOT NULL,body TEXT NOT NULL,updated_at TEXT NOT NULL,origin TEXT NOT NULL);
  CREATE TABLE IF NOT EXISTS revisions(project_id TEXT NOT NULL,revision INTEGER NOT NULL,body TEXT NOT NULL,created_at TEXT NOT NULL,PRIMARY KEY(project_id,revision));
@@ -27,10 +43,53 @@ function openStore(root,{sourceFile}={}){
  CREATE TABLE IF NOT EXISTS assets(id TEXT PRIMARY KEY,project_id TEXT NOT NULL,body TEXT NOT NULL);
  CREATE TABLE IF NOT EXISTS migrations(id TEXT PRIMARY KEY,body TEXT NOT NULL,created_at TEXT NOT NULL);
  CREATE TABLE IF NOT EXISTS sources(id TEXT PRIMARY KEY,body TEXT NOT NULL);
+ CREATE TABLE IF NOT EXISTS project_redirects(id TEXT PRIMARY KEY,dir TEXT NOT NULL,created_at TEXT NOT NULL);
  PRAGMA user_version=1;`);
+ commentLearning.init(db);
+ archive.init(db);
  const tx=fn=>{db.exec('BEGIN IMMEDIATE');try{const r=fn();db.exec('COMMIT');return r}catch(e){db.exec('ROLLBACK');throw e}};
- const get=id=>{const r=db.prepare('SELECT * FROM states WHERE id=?').get(id);return r?{id:r.id,revision:r.revision,state:JSON.parse(r.body),updatedAt:r.updated_at}:null};
- const put=(id,s,revision,origin)=>{const body=JSON.stringify(s),time=new Date().toISOString();db.prepare('INSERT INTO states VALUES(?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET revision=excluded.revision,body=excluded.body,updated_at=excluded.updated_at,origin=excluded.origin').run(id,revision,body,time,origin);db.prepare('INSERT INTO revisions VALUES(?,?,?,?)').run(id,revision,body,time);return {id,revision,updatedAt:time}};
+ const redirect=id=>db.prepare('SELECT * FROM project_redirects WHERE id=?').get(id);
+ const writable=id=>{if(redirect(id))throw error('项目已迁移，请重新连接工作站后读取独立库',409)};
+ const resolvePortable=(value)=>{if(typeof value!=='string'||path.isAbsolute(value))throw Error('项目路径必须为相对路径');const file=path.resolve(root,value),rel=path.relative(path.resolve(root),file);if(rel==='..'||rel.startsWith('..'+path.sep)||path.isAbsolute(rel))throw Error('路径超出项目目录');return file};
+ const statePaths=(state,toDisk)=>{if(state.project?.storageLayout!=='project-relative-v1')return state;
+  if(toDisk){state.project={...state.project,root:'.'};delete state.project.projectDirectory;}
+  for(const o of (state.figureCards||[]).flatMap(c=>c.outputs||[]))for(const [record,key] of [[o,'runDirectory'],...(o.sourceFiles||[]).map(sf=>[sf,'path'])])if(record.storageLayout==='project-relative-v1'&&record[key]){
+   if(toDisk){const rel=path.relative(path.resolve(root),record[key]);if(path.isAbsolute(rel)||rel==='..'||rel.startsWith('..'+path.sep))throw Error('图件文件超出项目目录');record[key]=rel}else record[key]=resolvePortable(record[key]);
+  }
+  return state;
+ };
+ const row=id=>db.prepare('SELECT * FROM states WHERE id=?').get(id);
+ function active(id){
+  let r=row(id);
+  if(!r)return null;
+  let disk=JSON.parse(r.body);
+  if(disk.archiveFormat!==1&&!redirect(id)){
+   const compact=()=>{
+    r=row(id);disk=JSON.parse(r.body);
+    if(disk.archiveFormat===1)return;
+    // A legacy demo can be listed before its separate manuscript source is available.
+    if(!disk.project&&!disk.importedDocument&&db.prepare('SELECT count(*) AS n FROM sources').get().n!==1)return;
+    const source=relations.sourceFor({db},disk);
+    disk=archive.pack(db,id,disk,r.revision,source);
+    db.prepare('INSERT OR IGNORE INTO project_archive_baselines VALUES(?,?,?)').run(id,r.revision,JSON.stringify(disk));
+    db.prepare('UPDATE states SET body=? WHERE id=? AND revision=?').run(JSON.stringify(disk),id,r.revision);
+   };
+   if(db.isTransaction)compact();else tx(compact);
+  }
+  return {id:r.id,revision:r.revision,state:statePaths(archive.fromDisk(db,id,disk),false),updatedAt:r.updated_at};
+ }
+ const get=active;
+ const validateMaterials=(id,s)=>{const assets=db.prepare('SELECT body FROM assets WHERE project_id=?').all(s.assetsProject||id).map(r=>JSON.parse(r.body));for(const [key,r] of Object.entries(s.materialRecords||{})){if(key!==r.id)throw error('材料编号与记录不一致');require('./material-records').validate(s,assets,r);}};
+ const put=(id,s,revision,origin)=>{const prior=get(id);
+ if(prior)require('./writing-brief').guard(prior.state,s,origin==='edit');
+ let beforeSource={},afterSource={};try{if(prior)beforeSource=relations.sourceFor({db},prior.state);afterSource=relations.sourceFor({db},s)}catch{}require('./comment-feed').stamp(prior?.state,s,beforeSource,afterSource,revision);
+  if(prior)require("./paper-rule-trace").record(db,id,prior.state,s,revision,origin);
+  if(prior)require('./paper-edits').update(prior.state,s,afterSource,revision,origin);
+  commentLearning.capture(db,id,prior?.state,s,beforeSource,afterSource,revision,undefined,origin);
+  writable(id);const packed=archive.pack(db,id,statePaths(archive.copyForSave(s),true),revision,afterSource);
+  s.impacts=packed.impacts;const body=JSON.stringify(packed);
+  if(Buffer.byteLength(body)>15*1024*1024)throw error('当前工作内容超过15MB（历史归档和导入底本已单独保存）',413);
+  const time=new Date().toISOString();db.prepare('INSERT INTO states VALUES(?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET revision=excluded.revision,body=excluded.body,updated_at=excluded.updated_at,origin=excluded.origin').run(id,revision,body,time,origin);db.prepare('INSERT INTO revisions VALUES(?,?,?,?)').run(id,revision,body,time);return {id,revision,updatedAt:time}};
  function addProject(m){return tx(()=>{db.prepare('INSERT OR IGNORE INTO projects VALUES(?,?)').run(m.id,JSON.stringify(m));if(!get(m.id))put(m.id,initialState(m),1,'initial');return get(m.id).revision})}
  function createProject(input,requestId,allowSameName=false,projectDirectory=null){
   if(projectDirectory!==null)projectDirectory=require('./project-storage.cjs').directory(projectDirectory);
@@ -52,8 +111,18 @@ function openStore(root,{sourceFile}={}){
   const workstationEntry=require('./project-entry.cjs').createEntry(m,root);
   return {...result,workstationEntry,revision:get(m.id).revision};
  }
- function addAsset(a){db.prepare('INSERT OR IGNORE INTO assets VALUES(?,?,?)').run(a.id,a.project,JSON.stringify(a))}
+ function addAsset(a){
+  writable(a.project);
+  if(a.path&&path.isAbsolute(a.path)){
+   const manifest=db.prepare('SELECT manifest FROM projects WHERE id=?').get(a.project);
+   if(manifest&&JSON.parse(manifest.manifest).storageLayout==='project-relative-v1'){
+    const rel=path.relative(root,a.path);if(path.isAbsolute(rel)||rel.startsWith('..'+path.sep)||rel==='..')throw error('附件必须位于项目目录中');
+    a={...a,path:rel,storageLayout:'project-relative-v1'};
+   }
+  }
+  db.prepare('INSERT OR IGNORE INTO assets VALUES(?,?,?)').run(a.id,a.project,JSON.stringify(a))}
  // Import legacy files once; original files remain untouched.
+ if(skipLegacyImport)db.prepare('INSERT OR IGNORE INTO migrations VALUES(?,?,?)').run('filesystem-v1','{}',new Date().toISOString());
  if(!db.prepare('SELECT id FROM migrations WHERE id=?').get('filesystem-v1')){
   const report={projects:0,assets:0,errors:[]};
   tx(()=>{for(const name of fs.readdirSync(root).filter(n=>/^p-[a-f0-9]{16}$/.test(n))){
@@ -65,6 +134,7 @@ function openStore(root,{sourceFile}={}){
  }
  if(sourceFile&&fs.existsSync(sourceFile)){const body=fs.readFileSync(sourceFile,'utf8'),p=JSON.parse(body);db.prepare('INSERT OR IGNORE INTO sources VALUES(?,?)').run(p.sha256,body)}
  function migrate(b){
+  if(db.prepare("SELECT 1 FROM projects WHERE json_extract(manifest,'$.storageLayout')='project-relative-v1'").get())return {recovered:[],preserved:[]};
   if(!b||typeof b.client!=='string'||!/^browser-[a-zA-Z0-9-]{8,80}$/.test(b.client)||!b.catalog||typeof b.catalog!=='object'||Array.isArray(b.catalog))throw error('迁移内容无效');
   for(const [id,s]of Object.entries(b.catalog))validateState(id,s);
   const migrationId='browser:'+b.client+':'+hash(JSON.stringify(b.catalog));
@@ -82,28 +152,60 @@ function openStore(root,{sourceFile}={}){
    put(id,s,(get(id)?.revision||0)+1,'browser');result.imported.push(id);
   }else if(JSON.stringify(get(id).state)!==JSON.stringify(s)){result.preserved.push(id)}}db.prepare('INSERT INTO migrations VALUES(?,?,?)').run(migrationId,JSON.stringify(result),new Date().toISOString());return result});
  }
- function save(b){
-  if(!b||typeof b.requestId!=='string'||b.requestId.length>150||!Number.isSafeInteger(b.baseRevision)||b.baseRevision<0)throw error('保存请求无效');validateState(b.id,b.state);
-  const digest=hash(JSON.stringify(b));return tx(()=>{const prior=db.prepare('SELECT * FROM requests WHERE id=?').get(b.requestId);if(prior){if(prior.digest!==digest)throw error('请求编号已用于其他内容',409);return JSON.parse(prior.result)}const old=get(b.id);if(!old)throw error('项目尚未迁移',404);if(old.revision!==b.baseRevision)throw error('数据库中已有更新版本。本次修改保留在此浏览器，请先核对。',409);
-   if(JSON.stringify(old.state.project)!==JSON.stringify(b.state.project))throw error('不能通过状态保存修改初始化来源');
-   const state=structuredClone(b.state);
-   if(JSON.stringify(state.claimLinks||{})!==JSON.stringify(old.state.claimLinks||{})||JSON.stringify(state.discussionReviews||[])!==JSON.stringify(old.state.discussionReviews||[]))throw error('主张关联与验收请通过专用操作保存');
-   if(JSON.stringify(state.discussions||[])!==JSON.stringify(old.state.discussions||[]))throw error('讨论成果通过统一提交保存，不能覆盖已有记录');
-   for(const k of old.state.knowledge.filter(k=>k.lifecycle)){if(JSON.stringify(state.knowledge.find(n=>n.id===k.id))!==JSON.stringify(k))throw error('决定请通过决定管理操作，保留替代链');}
-   if(JSON.stringify(state.evidence||[])!==JSON.stringify(old.state.evidence||[]))throw error('证据请通过证据定位操作更新');
-   state.impacts=structuredClone(old.state.impacts||[]);
-   relations.reconcile(old.state,state,old.revision+1,relations.sourceFor({db},state));
-   const r={...put(b.id,state,old.revision+1,'edit'),impacts:state.impacts};db.prepare('INSERT INTO requests VALUES(?,?,?)').run(b.requestId,digest,JSON.stringify(r));return r;});
- }
- function mutate(id,baseRevision,requestId,input,change){
-  const digest=hash(JSON.stringify({id,baseRevision,input})),key='mcp:'+requestId;
-  return tx(()=>{const prior=db.prepare('SELECT * FROM requests WHERE id=?').get(key);if(prior){if(prior.digest!==digest)throw error('请求编号已用于其他操作',409);return JSON.parse(prior.result)}
-   const old=get(id);if(!old)throw error('找不到项目',404);if(old.revision!==baseRevision)throw error('版本冲突，请重新读取当前项目并核对后再提交',409);
-   const state=structuredClone(old.state);change(state);validateState(id,state);if(JSON.stringify(old.state.project)!==JSON.stringify(state.project))throw error('不能修改初始化来源');
-   relations.reconcile(old.state,state,old.revision+1,relations.sourceFor({db},state));
-   const result=put(id,state,old.revision+1,'mcp');db.prepare('INSERT INTO requests VALUES(?,?,?)').run(key,digest,JSON.stringify(result));return result;
+ function commitRevision({id,baseRevision,key,digest,mode},prepare){
+  const browser=mode==='browser';
+  return tx(()=>{
+   const prior=db.prepare('SELECT * FROM requests WHERE id=?').get(key);
+   if(prior){
+    if(prior.digest!==digest)throw error(browser?'请求编号已用于其他内容':'请求编号已用于其他操作',409);
+    return JSON.parse(prior.result);
+   }
+   const old=get(id);
+   if(!old)throw error(browser?'项目尚未迁移':'找不到项目',404);
+   if(old.revision!==baseRevision)throw error(browser?'数据库中已有更新版本。本次修改保留在此浏览器，请先核对。':'版本冲突，请重新读取当前项目并核对后再提交',409);
+   const {state,outcome}=prepare(old.state);
+   let result;
+   if(outcome&&!outcome.changed){
+    result={id,revision:old.revision,updatedAt:old.updatedAt,...outcome};
+   }else{
+    const revision=old.revision+1;
+    transitions.validate({id,before:old.state,after:state,mode,validateState,validateMaterials});
+    relations.reconcile(old.state,state,revision,relations.sourceFor({db},state));
+    result=put(id,state,revision,browser?'edit':'mcp');
+    if(browser)result={...result,impacts:state.impacts};
+    if(outcome)Object.assign(result,outcome);
+   }
+   db.prepare('INSERT INTO requests VALUES(?,?,?)').run(key,digest,JSON.stringify(result));
+   return result;
   });
  }
- return {db,dbPath,get,migrate,save,mutate,addProject,createProject,addAsset,list:()=>db.prepare('SELECT id FROM states').all().map(r=>get(r.id)),projects:()=>db.prepare('SELECT manifest FROM projects').all().map(r=>JSON.parse(r.manifest)),assets:pid=>db.prepare('SELECT body FROM assets WHERE project_id=?').all(pid).map(r=>JSON.parse(r.body)),backup:()=>{const dir=path.join(root,'数据库备份');fs.mkdirSync(dir,{recursive:true});const target=path.join(dir,'续章-'+Date.now()+'-'+crypto.randomBytes(3).toString('hex')+'.sqlite');db.exec("VACUUM INTO '"+target.replace(/'/g,"''")+"'");return {path:target}},close:()=>db.close()};
+ function save(b){
+  if(!b)throw error('保存请求无效');
+  writable(b.id);transitions.validateRequest(b.baseRevision,b.requestId);validateState(b.id,b.state);
+  const {compactResponse,...payload}=b;
+  return commitRevision({id:b.id,baseRevision:b.baseRevision,key:b.requestId,digest:hash(JSON.stringify(payload)),mode:'browser'},before=>{
+   const state=structuredClone(b.state);
+   archive.browserInput(before,state);
+   return {state};
+  });
+ }
+ function mutate(id,baseRevision,requestId,input,change,withOutcome=false){
+  writable(id);transitions.validateRequest(baseRevision,requestId);
+  return commitRevision({id,baseRevision,key:'mcp:'+requestId,digest:hash(JSON.stringify({id,baseRevision,input})),mode:'command'},before=>{
+   require('./comment-feed').guard(before,relations.sourceFor({db},before),input||{});
+   const state=archive.copyForSave(before);
+   const outcome=change(state);
+   return {state,outcome:withOutcome?outcome:undefined};
+  });
+ }
+ function fromPortableRecord(record,field){
+  if(record.storageLayout!=='project-relative-v1')return record;
+  const base=path.resolve(root),value=record[field];
+  if(typeof value!=='string'||path.isAbsolute(value))throw Error('项目路径必须为相对路径');
+  const target=path.resolve(base,value),relative=path.relative(base,target);
+  if(relative==='..'||relative.startsWith('..'+path.sep)||path.isAbsolute(relative))throw Error('路径超出项目目录');
+  return {...record,[field]:target};
+ }
+ return {db,dbPath,get,readSnapshot:(id,state)=>statePaths(archive.fromDisk(db,id,state),false),redirect,migrate,save,mutate,addProject,createProject,addAsset,list:()=>db.prepare('SELECT id FROM states').all().map(r=>get(r.id)),projects:()=>db.prepare('SELECT manifest FROM projects').all().map(r=>fromPortableRecord(JSON.parse(r.manifest),"root")),assets:pid=>db.prepare('SELECT body FROM assets WHERE project_id=?').all(pid).map(r=>fromPortableRecord(JSON.parse(r.body),"path")),backup:()=>{const dir=path.join(root,'数据库备份');fs.mkdirSync(dir,{recursive:true});const target=path.join(dir,'续章-'+Date.now()+'-'+crypto.randomBytes(3).toString('hex')+'.sqlite');db.exec("VACUUM INTO '"+target.replace(/'/g,"''")+"'");return {path:target}},close:()=>db.close()};
 }
 module.exports={openStore,validateState,initialState};

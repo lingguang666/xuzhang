@@ -12,13 +12,39 @@ async function current(){let s;try{s=JSON.parse(fs.readFileSync(stateFile,'utf8'
 function openBrowser(port){if(process.env.XUZHANG_NO_BROWSER==='1')return;const url=browserUrl(port);if(process.platform==='win32')spawn('rundll32.exe',['url.dll,FileProtocolHandler',url],{detached:true,stdio:'ignore',windowsHide:true}).unref();else spawn(process.platform==='darwin'?'open':'xdg-open',[url],{detached:true,stdio:'ignore'}).unref()}
 async function freePort(){for(let p=4318;p<4350;p++){if(await new Promise(resolve=>{const s=net.createServer();s.once('error',()=>resolve(false));s.listen(p,'127.0.0.1',()=>s.close(()=>resolve(true)))}))return p}throw Error('No available local port in 4318-4349')}
 function writeConfig(){const slash=s=>s.replace(/\\/g,'/');const config='[mcp_servers.xuzhang]\ncommand = '+JSON.stringify(slash(process.execPath))+'\nargs = ['+JSON.stringify(slash(path.join(__dirname,'mcp-server.js')))+']\n\n[mcp_servers.xuzhang.env]\nXUZHANG_DATA_ROOT = '+JSON.stringify(slash(dataRoot))+'\n';const file=path.join(dataRoot,'codex-mcp.toml');fs.writeFileSync(file,config);console.log(file)}
-async function main(){validateTarget();fs.mkdirSync(dataRoot,{recursive:true});
+async function requiresArchiveRestart(running){
+ if(!projectId||running.manual)return false;
+ const url='http://127.0.0.1:'+running.port+'/api/health';
+ const status=await (await fetch(url,{signal:AbortSignal.timeout(3000)})).json();
+ if(status.instance!==instance||status.archiveFormat===1)return false;
+ const {DatabaseSync}=require('node:sqlite');
+ const db=new DatabaseSync(path.join(dataRoot,'续章.sqlite'),{readOnly:true});
+ try{return db.prepare("SELECT json_extract(body,'$.archiveFormat') AS format FROM states WHERE id=?").get(projectId)?.format===1}
+ finally{db.close()}
+}
+async function stopManaged(running){
+ if(running.manual)throw Error('此服务由终端启动，请在原终端停止服务。');
+ const response=await fetch('http://127.0.0.1:'+running.port+'/api/runtime/stop',{method:'POST',headers:{Authorization:'Bearer '+running.token},signal:AbortSignal.timeout(5000)});
+ if(!response.ok)throw Error('工作站拒绝停止请求');
+ for(let i=0;i<50;i++){if(!await health(running.port))return;await delay(100)}
+ throw Error('工作站仍在完成当前请求，请稍后重试。');
+}
+async function main(){validateTarget();
+ if(projectId&&path.basename(dataRoot)==='续章资料'){
+  const catalog=require('./project-catalog.cjs').catalog({dbPath:path.join(dataRoot,'续章.sqlite'),get:()=>null});
+  const opened=catalog.attach(path.dirname(dataRoot));catalog.touch(opened.id);
+ }
+fs.mkdirSync(dataRoot,{recursive:true});
  if(mode==='config'){writeConfig();return}
  if(mode==='data'){console.log(dataRoot);if(process.platform==='win32'&&process.env.XUZHANG_NO_BROWSER!=='1')spawn('explorer.exe',[dataRoot],{stdio:'ignore',detached:true,windowsHide:true}).unref();return}
+ if(mode==='restart'){for(const action of ['stop','start'])await new Promise((resolve,reject)=>{const child=spawn(process.execPath,[__filename,action],{env:{...process.env,XUZHANG_NO_BROWSER:'1'},windowsHide:true,stdio:'inherit'});child.on('error',reject);child.on('exit',code=>code===0?resolve():reject(Error('Restart '+action+' failed')));});return}
  const running=await current();
- if(mode==='stop'){if(!running){console.log('Xuzhang is not running.');return}if(running.manual)throw Error('此服务由终端启动，请在原终端停止服务。');const r=await fetch('http://127.0.0.1:'+running.port+'/api/runtime/stop',{method:'POST',headers:{Authorization:'Bearer '+running.token},signal:AbortSignal.timeout(5000)});if(!r.ok)throw Error('Stop rejected');for(let i=0;i<30;i++){if(!await current()){console.log('Stopped. Data is preserved.');return}await delay(100)}throw Error('Service is still stopping')}
+ if(mode==='stop'){if(running)await stopManaged(running);console.log(running?'Stopped. Data is preserved.':'Xuzhang is not running.');return}
  if(mode!=='start')throw Error('Unknown launcher command');
- if(running){openBrowser(running.port);console.log(browserUrl(running.port));return}
+ if(running){
+  if(!await requiresArchiveRestart(running)){openBrowser(running.port);console.log(browserUrl(running.port));return}
+  await stopManaged(running);
+ }
  // O_EXCL prevents two double clicks from starting two writers with different ports.
  const lock=path.join(dataRoot,'launch.lock');let fd;
  try{fd=fs.openSync(lock,'wx')}catch(e){if(e.code!=='EEXIST')throw e;for(let i=0;i<50;i++){const r=await current();if(r){openBrowser(r.port);console.log(browserUrl(r.port));return}await delay(100)}throw Error('Another launch is pending. If it crashed, remove launch.lock in the data folder and retry.')}

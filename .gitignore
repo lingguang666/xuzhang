@@ -10,3 +10,21 @@ data/
 codex-connection.json
 app.js
 __pycache__/
+
+# Local figure source paths and reviewed execution recipes
+figure-recipes.json
+
+# Machine-specific paths; never part of a distribution
+runtime.local.json
+video-runtime.json
+
+# Keep private cases, local projects and profile data off GitHub.
+skills/argument-to-manuscript/references/mentor-cases/
+续章资料/
+skill-install-*/
+*.sqlite*
+*.db
+*.zip
+原始反馈/
+学习素材库/
+采用版本/
