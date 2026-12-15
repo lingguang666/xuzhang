@@ -30,6 +30,15 @@ function read(store, input) {
 }
 function present(store,name,input,result) {
   if(!input.projectId||!result||Array.isArray(result))return result;
+  // Task context projects its own versioned rules. Never append unbudgeted text.
+  if(name==='read_task_context')return result;
+  if(input.view==='focused'&&name==='read_manuscript_section'){
+    const s=store.get(input.projectId).state;
+    const locks=(s.originalLocks||[]).filter(r=>r.nodeId===input.nodeId&&(r.sectionId||'')===(input.sectionId||''));
+    return locks.length?{...result,protectedOriginals:locks}:result;
+  }
+  if(input.view==='focused'&&(name==='read_material_analysis'||
+     (name==='read_chapter_workflow'&&input.trigger==='discuss')))return result;
   let skill;
   if(name==='read_final_review'||name==='read_presentation'&&input.review)skill='manuscript-final-review';
   else if(name==='read_chapter_workflow')skill=input.trigger==='compose'?'argument-to-manuscript':'argument-refinement';
@@ -38,7 +47,7 @@ function present(store,name,input,result) {
   else if(name==='read_results_workspace')skill=['plan','manuscript'].includes(input.stage)?'argument-to-manuscript':'argument-refinement';
   const common=['read_project','read_project_section','read_requirement','read_text'].includes(name);
   const taskRead=['read_drama_production','read_drama_video_template','search_requirements','read_requirement','read_text'].includes(name);
-  if(!common&&!skill&&!taskRead&&name!=='read_task_context')return result;
+  if(!common&&!skill&&!taskRead)return result;
   const template=wiki.profile(store,input.projectId);
   if(template.family!=='paper'&&(skill||taskRead))skill=template.defaultSkill;
   const keys=skill?[skill,'project']:[...template.skills.map(s=>s.id),'project'];
@@ -50,7 +59,10 @@ function present(store,name,input,result) {
     if(main&&result.skillPath)result.skillPath=main.file;
     if(result.skillPaths)result.skillPaths={...result.skillPaths,...Object.fromEntries(heads.map(x=>[x.skill,x.file]))};
   }
-  if(template.family==='paper'&&(skill||name==='read_task_context'||name==='read_project')){
+  if(name==='read_project'&&template.family==='paper'){
+    return {...result,rulesWith:'read_task_context(include=[rules])'};
+  }
+  if(template.family==='paper'&&skill){
     result={...result,skillInstruction:'论文写作以 paperRules 为统一入口，执行核心规则、项目要求及本次阶段细则。原技能路径仅供溯源和读取参考文件。',paperRules:require('./rule-center').resolve(store,input.projectId,skill||'core',input.nodeId)};
   }
   if(template.family==='paper'&&skill==='argument-refinement'){
@@ -85,7 +97,6 @@ function present(store,name,input,result) {
   if(template.family==='paper'&&name==='read_final_review'&&!result.unchanged){
    result.sentenceReview='用 read_final_review(view=sentences) 分页核对每句话的作用、位置和必要性。程序命中仅作提示，保持必要限定和有效转折。';
   }
-  if(name==='read_task_context')return result;
   const rules=learning.activeRules(store,input.projectId,null,input.nodeId)
     .filter(r=>(r.skill==='project'||r.skill===skill)&&(input.nodeId||!r.nodeId));
   return rules.length?{...result,projectSkill:{rules:rules.map(({id,skill,text,nodeId})=>({id,skill,text,nodeId}))}}:result;

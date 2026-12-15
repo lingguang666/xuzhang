@@ -20,6 +20,13 @@ async function main(){
   const two=await b('create_project',{...storage,projectDirectory:folder('乙'),requestId:'create-paper-two',name:'论文乙',templateId:'paper-review'});assert.equal(two.error,false);assert.notEqual(one.projectId,two.projectId);
   assert.equal((await a('read_project',{mode:'current'})).projectId,one.projectId);
   const ar=await a('read_project',{projectId:one.projectId}),br=await b('read_project',{projectId:two.projectId});assert.equal(store.get(one.projectId).state.blueprint.nodes[0].claim,'甲的主张');assert.equal(ar.workflowMode,'guided');assert.equal(br.workflowMode,'guided');assert.equal(br.pendingComments,undefined);assert.equal(br.evidence,undefined);
+  const rules={projectId:one.projectId,include:['rules']};
+  const first=await a('read_task_context',rules);
+  assert(first.readVersion&&first.items.length>0);
+  const checked=await a('read_task_context',{...rules,knownVersion:first.readVersion});
+  assert(checked.notModified&&!checked.items.length,'receipt survives a new directory relay');
+  const other=await b('read_task_context',{...rules,projectId:two.projectId,knownVersion:first.readVersion});
+  assert(!other.notModified&&other.items.length>0,'different projects must not share read state');
   const snap=JSON.stringify(store.list());
   for(const call of [a,b]){const wrong=call===a?two:one;assert.equal((await call('update_blueprint',{projectId:wrong.projectId,baseRevision:1,requestId:'wrong-target-write',nodeId:'I-0',patch:{claim:'禁止串写'},reason:'隔离验证'})).error,true);assert.equal((await call('read_text',{projectId:wrong.projectId})).error,true);assert.equal((await call('index_asset',{projectId:wrong.projectId,assetId:'not-mine'})).error,true)}
   assert.equal(JSON.stringify(store.list()),snap);

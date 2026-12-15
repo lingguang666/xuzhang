@@ -19,7 +19,7 @@ function packet(s,assets,nodeId,trigger='discuss'){
  return {nodeId,trigger,checkRequired:checking,skillPath:path.join(dir,'SKILL.md'),suggestion:checking?'在对话中执行材料完整性检查，再处理本次任务':'主动介绍论证打磨：从目标倒推、展开新概念，讨论在对话完成；无需用户说出技能名称',
   materials:records.map(r=>({id:r.id,title:r.title,readWith:'read_materials'})),draftReadWith:'read_argument_draft',writingBrief:{readWith:'read_writing_brief',saveWith:'save_writing_brief'},
   ...(checking?{checkMethod:intro(n)?'introduction-dual-line':'chapter-completeness',references:[path.join(dir,'references','reader-prerequisites.md'),...(intro(n)?[path.join(dir,'references','introduction.md')]:[])],tasks:[
-   '读取本章完整材料与关联来源，区分已读、未读、缺失和相互冲突。核对目标所需证据、概念定义、数据范围和材料作用。',
+   '核对本章材料与关联来源，复用对话中仍可见且有效的原文，只补读缺失或变更部分。导入回执、目录和抽样预览不等于已读完整材料。核对目标所需证据、概念定义、数据范围和材料作用。',
    ...(intro(n)?['现实问题线：问题→解决要求→现有路径全貌→代表研究的方法、发现与适用条件→真实不足。','已有工作线：实际做了什么→要回答什么→为何这样比较/测量→能够获得何种认识；两线汇合到真实研究任务。']:[]),
    '在对话展示核查结论及待补问题；核实的事实、范围及用途通过save_material更新。不要把检查过程填回章节页面，不自行标为用户确认。']}:{}),
   ...(supportsAnalysis?{analysis:analysisRoute,findingCount:findings.length}:{}),

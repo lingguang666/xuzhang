@@ -12,7 +12,12 @@ function related(s,n,scope='chapter'){
  figures:(w.figureWorkspace?.document?.items||[]).filter(x=>scope==='chapter'||ids.has(x.id)||[scope,section?.title,section?.title?.split(/\s+/)[0]].filter(Boolean).includes(x.location)).map(x=>ref('figure',x.id,x.title,x,{status:x.status,validity:{sourceTracked:!!w.figureWorkspace?.source,sourceChanged,dataChecked:!!x.dataCheck?.trim(),visualChecked:!!x.visualCheck?.trim(),hasOutput:!!x.output?.trim(),ready:!sourceChanged&&x.status==='ready'&&!!x.output?.trim()&&!!x.dataCheck?.trim()&&!!x.visualCheck?.trim()}})),
  thought:{readWith:'read_thought_map',nodeId:n.id,scope:'chapter'}};
 }
-function conditional(name,a,p){const {knownVersion,...scope}=a;const v=version([name,scope,p]);return knownVersion===v?{projectId:a.projectId,nodeId:a.nodeId,revision:p.revision,readVersion:v,unchanged:true}:{...p,readVersion:v,unchanged:false};}
+function conditional(name,a,p){
+ // The three writing projections depend on their content, not unrelated project edits.
+ const {knownVersion,knownVersions,...scope}=a;
+ const {revision,updatedAt,...content}=p;
+ const relevant=['read_chapter_composition','read_writing_sources','read_writing_packet'].includes(name)?content:p;
+ const v=version([name,scope,relevant]);return knownVersion===v?{projectId:a.projectId,nodeId:a.nodeId,revision:p.revision,readVersion:v,unchanged:true}:{...p,readVersion:v,unchanged:false};}
 
 function project(name,a,p,s){const n=s.blueprint?.nodes?.find(x=>x.id===a.nodeId);if(!n||a.view==='full')return p;
  if(name==='read_project_section'&&a.section==='argument'&&require('./material-analysis').primary(s))
