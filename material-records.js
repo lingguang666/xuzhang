@@ -1,7 +1,7 @@
 // One material record, multiple chapter uses. Reads never migrate or mutate state.
 const MaterialRecords=(()=>{
  const types=['图片','数据','绘图脚本','表格','文献','实验记录','其他'];
- const infer=a=>/\.(png|jpe?g|webp|gif|bmp|tiff?)$/i.test(a.name)?'图片':/\.(py|r|m|ipynb|jl|js)$/i.test(a.name)?'绘图脚本':/\.(csv|tsv|xlsx|xls|json)$/i.test(a.name)?'数据':a.category==='图片'?'图片':a.category==='参考资料'?'文献':types.includes(a.category)?a.category:'其他';
+ const infer=a=>/\.pdf$/i.test(a.name)?'文献':/\.(png|jpe?g|webp|gif|bmp|tiff?)$/i.test(a.name)?'图片':/\.(py|r|m|ipynb|jl|js)$/i.test(a.name)?'绘图脚本':/\.(csv|tsv|xlsx|xls|xlsm|xlsb|ods|json)$/i.test(a.name)?'数据':a.category==='图片'?'图片':a.category==='参考资料'?'文献':types.includes(a.category)?a.category:'其他';
  const empty=id=>({id,title:'',type:'其他',assetId:'',description:'',uses:[],relatedIds:[],recording:{duration:null,validIntervals:[],analysisIntervals:[],timeZero:'',note:''},preview:{xColumn:0,yColumn:1,sheet:''},sourceVersions:{}});
  function legacy(s){const rows=[];for(const n of s.blueprint?.nodes||[]){const w=s.paperWorkflow?.nodes?.[n.id]||{};const add=(key,title,text,purpose='',relation='')=>{if(!text?.trim())return;const id='m-legacy-'+encodeURIComponent(n.id).replace(/%/g,'-')+'-'+key;rows.push({...empty(id),title,description:text,uses:[{nodeId:n.id,purpose,relation}],legacy:true});};
   add('evidence',(n.part||n.title)+' · 原有依据',n.evidence,n.claim,n.question);
@@ -22,6 +22,7 @@ const MaterialRecords=(()=>{
 
  function validate(s,assets,d){if(!d||typeof d.id!=='string'||! /^(a-[a-f0-9]{16}|m-[a-zA-Z0-9-]{8,80})$/.test(d.id))throw Error('材料编号无效');
   for(const k of ['title','type','assetId','description'])if(typeof d[k]!=='string'||d[k].length>100000)throw Error('材料字段无效：'+k);
+  if(d.dataCategory!==undefined&&(typeof d.dataCategory!=='string'||d.dataCategory.length>60))throw Error('数据分类最多 60 字');
   for(const key of ['shortCaption','writingNote']){
    if(d[key]!==undefined&&(typeof d[key]!=='string'||d[key].length>30000))throw Error('图表题注或配套说明格式无效');
   }

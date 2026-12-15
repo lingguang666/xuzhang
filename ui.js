@@ -77,7 +77,7 @@ document.addEventListener('submit',e=>{if(e.target.id==='comment-form'){e.preven
 
 // Keep a close control inside the dialog's top layer while its contents scroll.
 const modalCloseObserver=new MutationObserver(()=>{
- const d=$('#modal');if(!d.open||d.querySelector('.modal-persistent-close,[data-guide-close]'))return;
+ const d=$('#modal');if(!d.open||d.querySelector('.modal-persistent-close,[data-guide-close],.mc-detail [data-action="close"]'))return;
  const b=document.createElement('button');b.type='button';b.className='modal-persistent-close';b.textContent='×';b.setAttribute('aria-label','关闭弹窗');b.title='关闭弹窗';
  b.onclick=()=>{if(d.dispatchEvent(new Event('cancel',{cancelable:true})))d.close()};d.prepend(b);
 });

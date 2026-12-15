@@ -22,6 +22,12 @@ TEMPLATES = {
     "paper-review": "储能材料研究综述",
 }
 DEFAULT_WIDTHS = [1440, 1100, 920, 768, 710, 390, 320]
+# The default templates store the abstract last. The reader sees it first.
+PAPER_CHAPTERS = {
+    "paper-research": ["摘要", "引言", "材料与方法", "结果与讨论", "结论"],
+    "paper-methods": ["摘要", "引言", "方法", "评价与结果", "讨论", "结论"],
+    "paper-review": ["摘要", "范围与问题", "文献组织与证据", "主题综合", "分歧与研究缺口", "展望与结论"],
+}
 
 FIXTURE = """const store=require('./store').openStore(process.env.XUZHANG_DATA_ROOT,{skipLegacyImport:true}),presets=require('./paper-presets');
 const names=JSON.parse(process.env.FIXTURE_NAMES);
@@ -48,6 +54,8 @@ INSPECT = """() => {
     actions: controls.map(key).sort(),
     header: labels(all('.main>header button')),
     nav: labels(all('aside.nav button')),
+    chapters: labels(all('aside.nav nav .wl-chapters[aria-label="论文工作区"] button')),
+    outline: labels(all('aside.nav nav > [data-action=org-outline]')),
     leftover: !!document.querySelector('aside.nav .bottom,#codex-connection,.connection-details,[data-action=paper-flow]'),
     overflow: labels(controls.filter(e => e.getBoundingClientRect().right > innerWidth+1 || e.getBoundingClientRect().left < -1)),
     small: labels(controls.filter(e => e.tagName==='BUTTON' && e.clientWidth>1 && e.scrollWidth>e.clientWidth+2)),
@@ -57,7 +65,7 @@ INSPECT = """() => {
 
 
 def expected_controls(state, width):
-    # Frozen from the original six templates, except for the approved guide replacement.
+    # Keep a fixed inventory, with one shared guide and a single tools entry in the header.
     # Missing files, groups and pages are intentionally fatal, even on a clean checkout.
     groups = BASELINE["groups"]
     expected = Counter(groups["workspace"])
@@ -69,6 +77,46 @@ def expected_controls(state, width):
         if group == "checks":
             expected["SUMMARY"] += REFERENCE_COUNT
     return expected
+
+
+def check_navigation(data, template, label):
+    if template != "software-board":
+        assert ["wh-open", "工具与连接"] in data["header"], label
+        assert not any(a == "wh-open" or t == "工具与设置" for a, t in data["nav"]), label
+    if template in PAPER_CHAPTERS:
+        expected = [["wh-preview", "全文预览"]]
+        expected += [["wl-chapter", chapter] for chapter in PAPER_CHAPTERS[template]]
+        expected += [["wl-references", "参考文献"]]
+        assert data["chapters"] == expected, (label, data["chapters"])
+        assert data["outline"] == [["org-outline", "全文框架"]], (label, data["outline"])
+        assert ["studio-edits", "对比上次 AI 修改"] in data["nav"], label
+
+
+def exercise_paper_navigation(page, template):
+    nav = page.locator("aside.nav nav")
+    modal = page.locator("#modal")
+    page.locator(".main>header [data-action=wh-open]").click()
+    for action in ("wh-check", "wh-reload", "wh-restart", "storage-open", "archive-open"):
+        assert modal.locator(f"[data-action={action}]").is_visible(), (template, action)
+    modal.locator("[data-action=close]").click()
+    nav.locator("[data-action=org-outline]").click()
+    modal.locator(".outline-map").wait_for()
+    assert modal.locator("[data-outline-node]").count() == len(PAPER_CHAPTERS[template])
+    modal.locator("[data-action=close]").click()
+    nav.locator("[data-action=studio-edits]").click()
+    modal.locator("[data-edit-list]").wait_for(state="attached")
+    modal.locator("[data-action=close]").click()
+    nav.locator("[data-action=wl-references]").click()
+    page.wait_for_function("""() => {
+      const r = document.querySelector('#fm-references h2')?.getBoundingClientRect();
+      return r && r.top >= 0 && r.top < innerHeight;
+    }""")
+    chapter = nav.locator("[data-action=wl-chapter]").first
+    node = chapter.get_attribute("data-node")
+    assert node == f"I-{len(PAPER_CHAPTERS[template])-1}", template
+    chapter.click()
+    page.wait_for_function("id => document.querySelector('#pw-chapter')?.value === id", arg=node)
+    assert page.locator(".pagehead h1").inner_text() == "摘要", template
 
 
 def check_guide(page, paper, label):
@@ -144,6 +192,7 @@ def run_checks(browser, port, widths, output):
                 label, data["width"], data["overflow"], data["small"])
             assert ["workspace-architecture", "工作站架构"] in data["header"], label
             assert ["project-switch", "切换项目"] in data["header"], label
+            check_navigation(data, template, label)
             if view == "home":
                 if template != "software-board":
                     assert any(a == "wl-chapter" for a, _ in data["nav"]), label
@@ -159,26 +208,37 @@ def run_checks(browser, port, widths, output):
             document.querySelector('aside.nav nav button') && !document.querySelector('#app').inert""",
             arg=TEMPLATES[template])
         capture(template, "home")
+        if template in PAPER_CHAPTERS:
+            exercise_paper_navigation(page, template)
         if template in ("paper-research", "writing-general", "presentation"):
-            page.locator('[data-action="wl-chapter"]').first.click()
+            # Keep testing the same chapter as before the navigation reorder.
+            page.locator('aside.nav [data-action="wl-chapter"][data-node="I-0"]').click()
             capture(template, "chapter")
         if template == "paper-research":
             for tab in ["draft", "plan", "content"]:
                 page.locator(f'[data-action="wl-tab"][data-tab="{tab}"]').first.click()
                 page.locator(f'[data-action="wl-tab"][data-tab="{tab}"][aria-pressed="true"]').wait_for()
                 capture(template, tab)
-            page.locator('[data-action="wh-preview"]').first.click()
+            page.locator('aside.nav [data-action="wh-preview"]').click()
             page.locator(".fm-paper").wait_for()
             capture(template, "preview")
             page.locator("aside.nav [data-page=assets]").first.click()
             page.locator("[data-action=mat-refresh]").first.wait_for()
+            for selector in ("#mat-type", "#mat-chapter", "#mc-keyword", "#ml-history"):
+                assert page.locator(selector).is_visible(), ("materials", selector)
+            for selector in ("#asset-form", "#asset-search-form"):
+                assert page.locator(selector).count() == 1, ("materials", selector)
+            categories = page.locator("#mat-type option").evaluate_all("els => els.map(e => e.value)")
+            assert {"图片", "数据", "文献"} <= set(categories), categories
+            assert "绘图脚本" not in categories and not page.locator("#ml-sources").count(), categories
             capture(template, "assets")
         print(template, "ok", flush=True)
 
     required = {(state, width) for state in BASELINE["pages"] for width in widths}
     assert visited == required, ("untested states", required-visited)
     assert not errors, errors
-    print(f"PASS {len(visited)} interface states and {len(TEMPLATES)*len(widths)} guide interactions")
+    print(f"PASS {len(visited)} interface states, {len(TEMPLATES)*len(widths)} guide interactions, "
+          f"{len(PAPER_CHAPTERS)} paper navigation flows and material filters")
 
 
 def main():

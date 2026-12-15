@@ -15,11 +15,29 @@ function wlApplyChapterView(){
  pw.resultsTab||={};pw.resultsTab['v2:'+currentId()+':'+bpNode().id+':manuscript']=tab==='content'?'manuscript':'plan';
  pwSave();
 }
-function wlMount(){if(softwareProject())return;const header=$('.main > header .actions');if(header&&!header.querySelector('[data-action="fm-export-word"]'))header.insertAdjacentHTML('afterbegin',btn('导出 Word','fm-export-word'));document.querySelectorAll('.workspace-tabs').forEach(x=>x.remove());const nav=$('aside.nav nav');if(nav){const preview=btn('全文预览','wh-preview'),general=PaperPresets.generalWriting(state);nav.innerHTML=(general?preview:'')+btn(({presentation:'汇报工作区',general:'文稿工作区'})[TemplateFeatures.family(state)]||'论文工作区','nav','data-page="blueprint"')+`<div class="wl-chapters">${btn('全文框架','org-outline')}${state.blueprint.nodes.filter(n=>!n.mergedInto).map(n=>btn(n.part||n.title,'wl-chapter',`data-node="${esc(n.id)}" aria-current="${page==='review'&&!pw.fullPreview&&bpNode()?.id===n.id?'page':'false'}"`)).join('')}</div>`+(general?'':preview)+(TemplateFeatures.family(state)==='paper'?btn('术语与翻译','studio-language')+btn('最近一次 AI 改文','studio-edits'):'')+btn('素材管理','nav','data-page="assets"')+btn('参考文献','wl-references')+btn(TemplateFeatures.family(state)==='paper'?'规则中心':'写作规则','wl-rules')+btn('工具与设置','wh-open');}
- if(nav){
-  const current=page==='review'&&fmActive()?'[data-action="wh-preview"]':page==='review'||page==='blueprint'?'[data-page="blueprint"]':page==='assets'?'[data-page="assets"]':null;
-  if(current)nav.querySelector(current)?.classList.add('active');
- }
+// The sidebar follows the same chapter order as the manuscript preview.
+// Chapter IDs, storage order and per-chapter drafts remain untouched.
+function wlNavigation(nav){
+ const family=TemplateFeatures.family(state),paper=family==='paper',general=PaperPresets.generalWriting(state);
+ const workspace=({presentation:'汇报工作区',general:'文稿工作区'})[family]||'论文工作区';
+ const preview=btn('全文预览','wh-preview'),outline=btn('全文框架','org-outline'),references=btn('参考文献','wl-references');
+ const chapters=paper?FullManuscript.entries(state):state.blueprint.nodes.filter(n=>!n.mergedInto);
+ const currentNode=page==='review'&&!fmActive()?bpNode()?.id:null;
+ const links=chapters.map(n=>{
+  const id=paper?n.nodeId:n.id,name=n.part||n.title||id;
+  const label=paper&&name==='参考文献'?'参考文献（章节）':name;
+  return btn(esc(label),'wl-chapter',`data-node="${esc(id)}" aria-current="${id===currentNode?'page':'false'}"`);
+ }).join('');
+ nav.innerHTML=(!paper&&general?preview:'')
+  +btn(workspace,'nav','data-page="blueprint"')
+  +`<div class="wl-chapters" role="group" aria-label="${workspace}">${paper?preview:outline}${links}${paper?references:''}</div>`
+  +(paper?outline+btn('术语与翻译','studio-language')+btn('对比上次 AI 修改','studio-edits'):general?'':preview)
+  +btn('素材管理','nav','data-page="assets"')+(paper?'':references)
+  +btn(paper?'规则中心':'写作规则','wl-rules');
+ const current=fmActive()?'[data-action="wh-preview"]':page==='review'||page==='blueprint'?'[data-page="blueprint"]':page==='assets'?'[data-page="assets"]':null;
+ if(current)nav.querySelector(current)?.classList.add('active');
+}
+function wlMount(){if(softwareProject())return;const header=$('.main > header .actions');if(header&&!header.querySelector('[data-action="fm-export-word"]'))header.insertAdjacentHTML('afterbegin',btn('导出 Word','fm-export-word'));document.querySelectorAll('.workspace-tabs').forEach(x=>x.remove());const nav=$('aside.nav nav');if(nav)wlNavigation(nav);
  document.querySelectorAll('[data-action="wl-tab"]').forEach(x=>x.remove());
  if(page!=='review'||fmActive()||!bpNode()){document.body.classList.remove('wl-chapter');return;}document.body.classList.add('wl-chapter');const paper=$('.paper'),tab=wlTab();if(!paper)return;const controls=$('.pw-control-left');if(controls){controls.querySelectorAll('[data-action="wl-tab"]').forEach(x=>x.remove());controls.insertAdjacentHTML('afterbegin',[['materials','论证材料'],['draft',MaterialAnalysis.primary(state)?'资料分析':'论证草稿'],['plan','写作方案'],['content','成稿内容']].map(([id,label])=>btn(label,'wl-tab',`data-tab="${id}" aria-pressed="${tab===id}"`)).join(''));}$('.pagehead h1').textContent=bpNode().part||bpNode().title;$('.pagehead small')?.replaceChildren(document.createTextNode(MaterialAnalysis.primary(state)?'在对话中分析资料，在这里查阅依据、组织成稿。':'材料、论证、方案与成稿共用同一章节记录。'));if(tab==='content')pwNoteButton();
  if(tab==='plan'){const n=bpNode(),key=ccKey(),d=pw.briefEdits?.[key]?.document||WritingBrief.read(state,n.id);paper.innerHTML=`<h2>写作方案</h2><p>保存具体认识、写作顺序和材料作用，供写作与接续使用。</p>${wlFields.map(([k,l])=>`<label>${l}<textarea rows="3" data-wl-brief="${k}">${esc(d[k]||'')}</textarea></label>`).join('')}<div class="actions">${btn('保存写作方案','wl-save-brief')}${btn('读取已有编排方案','wl-legacy-plan')}</div><p role="status">${pw.briefEdits?.[key]?'本地修改尚未保存':'已读取共用写作方案'}</p>`;}
@@ -92,7 +110,16 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-acti
  if(a==='wl-save-brief'){const edit=pw.briefEdits?.[ccKey()];if(!edit)return;if(WritingBrief.base(state,bpNode().id)!==edit.base)throw Error('写作方案已更新，本地编辑已保留，请核对后合并');WritingBrief.save(state,bpNode().id,edit.document,edit.base);edit.base=WritingBrief.base(state,bpNode().id);save('保存章节写作方案');await flushSaves();if(syncError||Object.keys(pending).length)throw Error('方案已保留在本地，数据库尚未确认保存');delete pw.briefEdits[ccKey()];pwSave();renderContent();return;}
  if(a==='wl-legacy-plan'){const n=bpNode(),old=ResultsWorkspace.config(state,n)?ResultsWorkspace.read(state,n,'chapter','plan'):ChapterComposition.read(state,n);const m=$('#modal');m.innerHTML='<h2>已有编排方案</h2><pre style="white-space:pre-wrap">'+esc(JSON.stringify(old,null,2))+'</pre>'+btn('关闭','close');m.showModal();return;}
  if(!fmFlush())return;
- if(a==='wl-references'){page='review';pw.view='manuscript';pw.fullPreview=true;pwSave();shell();$('#fm-references')?.scrollIntoView();return;}
+ if(a==='wl-references'){
+  page='review';pw.view='manuscript';pw.fullPreview=true;pwSave();shell();
+  $('aside.nav [data-action="wh-preview"]')?.classList.remove('active');
+  $('aside.nav [data-action="wl-references"]')?.classList.add('active');
+  // Measure after the preview has replaced the chapter controls. The dock
+  // can wrap on narrow screens before its ResizeObserver runs.
+  const dock=$('.pw-tools-dock');
+  if(dock)$('#content')?.style.setProperty('--pw-tools-height',Math.ceil(dock.getBoundingClientRect().height)+'px');
+  $('#fm-references')?.scrollIntoView();return;
+ }
  if(a==='wl-chapter'){page='review';pw.fullPreview=false;pwSave();shell();const select=$('#pw-chapter');select.value=b.dataset.node;select.dispatchEvent(new Event('change',{bubbles:true}));return;}
  if(a==='wl-tab'){const t=b.dataset.tab;if(!wlChapterViews.has(t))return;pw.fullPreview=false;pw.chapterView=t;wlApplyChapterView();if(['plan','content'].includes(t)){state.chapterCheckRequests||={};if(!state.chapterCheckRequests[bpNode().id]){state.chapterCheckRequests[bpNode().id]={requestedAt:new Date().toISOString(),status:'pending'};save('准备成稿对话检查');}}renderContent();}
  }catch(err){toast(err.message);}});

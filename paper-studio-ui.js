@@ -65,11 +65,11 @@ function studioPage(paper,tab){
  for(const el of paper.querySelectorAll('[data-studio-field]')){
   el.onchange=()=>{if(!el.isConnected)return;PaperStudio.patch(state,{[el.dataset.studioField]:el.value});save('更新'+PaperStudio.labels[el.dataset.studioField]);};
  }
- if(tab==='content'&&state.latestAIEdit)paper.querySelector('h2').insertAdjacentHTML('afterend',btn('查看最近一次 AI 改文 · 第 '+state.latestAIEdit.revision+' 版','studio-edits'));
+ if(tab==='content'&&state.latestAIEdit)paper.querySelector('h2').insertAdjacentHTML('afterend',btn('对比上次 AI 修改 · 第 '+state.latestAIEdit.revision+' 版','studio-edits'));
 }
 async function studioEdits(){
  const d=$('#modal'),r=state.latestAIEdit,id=currentId();
- d.innerHTML='<h2>最近一次 AI 改文</h2>'+(r?`<p>第 ${r.revision} 版 · ${esc(new Date(r.at).toLocaleString())}　正文红字为新增或改写部分。下方保留 AI 修改当时的前后文。</p>`:'<p>尚无可核对来源的 AI 改文。下一次 AI 保存正文时会自动记录。</p>')+'<div data-edit-list></div>'+btn('关闭','close');
+ d.innerHTML='<h2>对比上次 AI 修改</h2>'+(r?`<p>第 ${r.revision} 版 · ${esc(new Date(r.at).toLocaleString())}　正文红字为新增或改写部分。下方保留 AI 修改当时的前后文。</p>`:'<p>尚无可核对来源的 AI 改文。下一次 AI 保存正文时会自动记录。</p>')+'<div data-edit-list></div>'+btn('关闭','close');
  const list=d.querySelector('[data-edit-list]');d.showModal();if(!r)return;
  list.textContent='正在读取对应版本…';
  const load=rev=>api('/api/version-history?'+new URLSearchParams({project:id,revision:rev,from:rev}));

@@ -6,7 +6,7 @@
       "nav/assets": 1, "nav/blueprint": 1
     },
     "document": {
-      "org-outline": 1, "ps-mode": 1, "wh-open": 2, "wh-preview": 1, "wh-restart": 1,
+      "org-outline": 1, "ps-mode": 1, "wh-open": 1, "wh-preview": 1, "wh-restart": 1,
       "wl-chapter/I-0": 1, "wl-chapter/I-1": 1, "wl-chapter/I-2": 1, "wl-references": 1, "wl-rules": 1
     },
     "paper": {
