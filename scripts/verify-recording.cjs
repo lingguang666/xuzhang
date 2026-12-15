@@ -45,6 +45,10 @@ async function run(){
  assert.equal((await call('read_project',{mode:'current'})).revision,4);
  await call('read_template_capabilities',{view:'interfaces',groups:['writing']});
  assert((await list()).includes('read_chapter_workflow'));
+ const notes=await call('read_task_context',{projectId:id,query:'test summary'});
+ assert.equal(notes.total,3);assert.equal(notes.items[0].content.discussionId,last().id);
+ assert(notes.items.every(row=>row.kind==='discussion'&&row.content.status==='submitted'));
+ assert(!JSON.stringify(notes).includes('Pending'));
  await call('read_template_capabilities',{view:'interfaces',groups:[]});
  assert.deepEqual(await list(),menu);
  console.log('PASS note-only, pending tasks, full submissions, retries, conflicts, opt-in tool menu');

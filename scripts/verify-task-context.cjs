@@ -13,6 +13,21 @@ const client=new Client({name:'lean-contract',version:'1'});
  await client.connect(new StdioClientTransport({command:process.execPath,args:[path.join(__dirname,'../mcp-server.js')],env:{...process.env,XUZHANG_DATA_ROOT:root,XUZHANG_CATALOG_ROOT:root,XUZHANG_WIKI_ROOT:path.join(root,'wiki')},stderr:'pipe'}));
  const call=async(name,a)=>{const r=await client.callTool({name,arguments:a});assert(!r.isError,JSON.stringify(r));return JSON.parse(r.content[0].text)};
  await call('select_project',{projectId:id});
+ const lookup={projectId:id,query:'确认的 实验事实',limit:2,offset:0};
+ const hit=await call('read_task_context',lookup);
+ assert.equal(hit.total,1);assert.equal(hit.items[0].kind,'fact');
+ assert.equal(hit.items[0].content.knowledgeId,'fact');assert(hit.items[0].content.snippet.includes('确认的实验事实'));
+ assert(hit.complete&&hit.readVersion&&!hit.paperRules&&!hit.wikiSkills);
+ assert((await call('read_task_context',{...lookup,knownVersion:hit.readVersion})).notModified);
+ const different=await call('read_task_context',{...lookup,query:'形成认识',knownVersion:hit.readVersion});
+ assert.equal(different.items[0].kind,'plan');assert(!different.notModified);
+ for(const query of ['未确认事实','其他段落','完全没有的记录']){
+  const miss=await call('read_task_context',{...lookup,query});
+  assert.equal(miss.total,0);assert.deepEqual(miss.items,[]);assert.equal(miss.nextOffset,null);
+ }
+ for(const params of [{...lookup,include:['rules']},{...lookup,textTargets:[{nodeId:'I-0'}]},{...lookup,writing:'packet',nodeId:'I-0'},{...lookup,query:'  '},{projectId:id,limit:3}]){
+  assert((await client.callTool({name:'read_task_context',arguments:params})).isError);
+ }
  const args={projectId:id,nodeId:'I-0',commentIds:['c1','c2']};
  const first=await call('read_task_context',args),serialized=JSON.stringify(first);
  assert(first.items.some(x=>x.kind==='confirmed-fact'));assert(!serialized.includes('未确认事实'));assert(!serialized.includes('形成认识'));assert(!serialized.includes('简化数值'));
@@ -60,6 +75,8 @@ const client=new Client({name:'lean-contract',version:'1'});
  const tiny=await call('read_task_context',{projectId:id,textTargets:[{nodeId:'I-0',offset:1}],maxChars:1000});assert(!tiny.complete);assert(tiny.deferred.some(x=>x.kind==='target-text'));assert(!tiny.items.some(x=>x.kind==='target-text'),'oversized evidence is deferred, never silently truncated');
  assert(!tiny.readVersion,'deferred payloads cannot be remembered as a complete set');
  store.mutate(id,store.get(id).revision,'retire-fact',{},s=>s.knowledge.find(k=>k.id==='fact').enabled=false);
+ const expired=await call('read_task_context',{...lookup,knownVersion:hit.readVersion});
+ assert.deepEqual(expired.noLongerInScope,[hit.items[0].id]);assert.equal(expired.total,0);
  const removed=await call('read_task_context',{...args,knownVersion:delta.readVersion});
  assert.deepEqual(removed.noLongerInScope,[id+':fact:fact']);
  const repeated='电池采用新的操作，电池采用原来的操作。';

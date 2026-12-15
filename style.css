@@ -356,7 +356,6 @@ dialog.export-confirmation{width:min(29rem,94vw)}
 .paper-flow-guide form{display:flex;justify-content:flex-end}
 
 /* Paper workflow, language and review */
-#modal:has(.studio-flow){width:min(95vw,720px);max-height:96vh;padding:16px 22px}
 .studio-flow header,.st-lang header,.st-lang footer,.st-word{display:flex;align-items:center;justify-content:space-between;gap:12px}
 .studio-flow h2,.st-lang h2{margin:0;font-size:21px}
 .studio-flow svg{display:block;margin:auto;width:100%;max-height:calc(95vh - 98px);font-family:inherit}
@@ -552,3 +551,33 @@ body.wl-chapter .pw-grid.review-grid{column-gap:14px}
  body.paper-workspace .pw-grid.review-grid>#sidepanel.pn-rail{padding:0}
  .main .notice #save-status{flex-basis:100%}
 }
+
+/* One shared guide, with a second tab for manuscript projects. */
+#modal:has(.ws-guide){width:min(94vw,820px);max-width:96vw;max-height:94dvh;padding:0;border:1px solid #d9e6e3;border-radius:15px;overflow:hidden}
+.ws-guide{color:var(--desk-ink);background:white;display:flex;flex-direction:column;max-height:93dvh}
+.ws-guide-bar{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:15px 20px 13px;border-bottom:1px solid var(--desk-line)}
+.ws-guide-bar h2{font-size:18px;margin:0}
+.ws-guide [role=tablist]{display:flex;align-items:center;padding:3px;background:#f1f5f4;border-radius:10px;gap:4px}
+.ws-guide [role=tab]{padding:7px 15px;border:0;font-size:15px;line-height:1.5;background:transparent;color:var(--desk-muted)}
+.ws-guide [role=tab][aria-selected=true]{background:white;font-weight:650;color:#095f54;box-shadow:0 1px 4px #0b403b20}
+.ws-guide [data-guide-close]{border:none;border-radius:50%;width:34px;height:34px;padding:0;font:24px/1 "Segoe UI",sans-serif;color:#516865}
+.ws-guide #guide-panel{padding:18px 24px 19px;min-height:0;overflow:auto;overscroll-behavior:contain;outline-offset:-3px}
+.ws-guide svg{display:block;margin:auto;width:100%;max-height:calc(93dvh - 116px);font-family:inherit}
+.ws-guide .studio-flow svg{max-width:680px}
+.ws-box rect{fill:white;stroke:#cbdcda}
+.ws-box text{fill:#193839}
+.ws-box .ws-detail{fill:#526966}
+.ws-box.ws-mint rect{fill:#eef8f4;stroke:#bddfd4}
+.ws-box.ws-dark rect{fill:#125e54;stroke:#125e54}
+.ws-box.ws-dark text{fill:white}
+.ws-box.ws-dark .ws-detail{fill:#dcf0eb}
+.ws-box.ws-sand rect{fill:#fdf7eb;stroke:#ead8ad}
+.ws-box.ws-sand text{fill:#76581e}
+@media(max-width:630px){
+ .ws-guide-bar{padding:11px 10px;gap:4px}
+ .ws-guide [role=tab]{font-size:clamp(12px,3.7vw,15px);padding:7px 9px}
+ .ws-guide #guide-panel{padding:12px 6px}
+ .ws-guide svg{max-height:none;max-width:400px}
+ .ws-guide .studio-flow svg{max-width:400px}
+}
+@media(min-width:631px) and (max-height:565px){.ws-guide svg{max-height:none}}

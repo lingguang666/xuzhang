@@ -16,7 +16,7 @@ function packet(s,assets,nodeId,trigger='discuss'){
    materials:visible.slice(0,15).map(r=>({id:r.id,title:r.title,readWith:'read_materials'})),materialCount:visible.length,
    materialReadWith:'read_materials(nodeId, offset)',findingCount:findings.length};
  }
- return {nodeId,trigger,checkRequired:checking,skillPath:path.join(dir,'SKILL.md'),suggestion:checking?'在对话中执行材料完整性检查，再处理本次任务':'主动介绍论证打磨：从目标倒推、展开新概念，讨论在对话完成；无需用户说出技能名称',
+ return {nodeId,trigger,checkRequired:checking,skillPath:path.join(dir,'SKILL.md'),suggestion:checking?'在对话中执行材料完整性检查，再处理本次任务':require('./paper-presets').workspaceFamily(s)==='paper'?'由用户发起两次 grill。第一轮汇总全篇数据、图表与结论。第二轮确定全文目标、引言如何引出后文、章节任务和段落止点。先复用对话，缺项用 read_task_context 的 query 查工作站，缺证据列待核，不查原件。用户要求时再同步记录。':'主动介绍论证打磨：从目标倒推、展开新概念，讨论在对话完成；无需用户说出技能名称',
   materials:records.map(r=>({id:r.id,title:r.title,readWith:'read_materials'})),draftReadWith:'read_argument_draft',writingBrief:{readWith:'read_writing_brief',saveWith:'save_writing_brief'},
   ...(checking?{checkMethod:intro(n)?'introduction-dual-line':'chapter-completeness',references:[path.join(dir,'references','reader-prerequisites.md'),...(intro(n)?[path.join(dir,'references','introduction.md')]:[])],tasks:[
    '核对本章材料与关联来源，复用对话中仍可见且有效的原文，只补读缺失或变更部分。导入回执、目录和抽样预览不等于已读完整材料。核对目标所需证据、概念定义、数据范围和材料作用。',

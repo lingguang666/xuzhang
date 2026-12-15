@@ -27,6 +27,11 @@ async function main(){
   assert(checked.notModified&&!checked.items.length,'receipt survives a new directory relay');
   const other=await b('read_task_context',{...rules,projectId:two.projectId,knownVersion:first.readVersion});
   assert(!other.notModified&&other.items.length>0,'different projects must not share read state');
+  const lookup={projectId:one.projectId,query:'甲的主张'};
+  const hit=await a('read_task_context',lookup);assert.equal(hit.total,1);assert.equal(hit.items[0].kind,'claim');
+  assert((await a('read_task_context',{...lookup,knownVersion:hit.readVersion})).notModified);
+  const isolated=await b('read_task_context',{...lookup,projectId:two.projectId,knownVersion:hit.readVersion});
+  assert.equal(isolated.total,0);assert(!isolated.notModified);
   const snap=JSON.stringify(store.list());
   for(const call of [a,b]){const wrong=call===a?two:one;assert.equal((await call('update_blueprint',{projectId:wrong.projectId,baseRevision:1,requestId:'wrong-target-write',nodeId:'I-0',patch:{claim:'禁止串写'},reason:'隔离验证'})).error,true);assert.equal((await call('read_text',{projectId:wrong.projectId})).error,true);assert.equal((await call('index_asset',{projectId:wrong.projectId,assetId:'not-mine'})).error,true)}
   assert.equal(JSON.stringify(store.list()),snap);

@@ -1,12 +1,23 @@
 // The diagram stays vector-based at every zoom level, including offline.
-function paperFlowDiagram(){
+function paperFlowDiagram(compact=false){
  const rows=[
-  ['论证材料','AI 整理，用户验收'],['论证草稿','共同分析数据，确定图表和结论'],
-  ['写作方案','共同设计全文、章节和段落'],['正文生成','AI 起草，用户批注'],
+  ['论证材料','AI 整理，用户验收'],['论证草稿','第一次 grill · 数据、图表与结论'],
+  ['写作方案','第二次 grill · 全文、章节与段落'],['正文生成','AI 起草，用户批注'],
   ['成稿检查','结合正文复核，用户验收'],['翻译与检查','中英文对照，核对术语和数值']
  ];
  const arrow=(d,dashed=false)=>`<path d="${d}" fill="none" stroke="#43867d" stroke-width="1.8" ${dashed?'stroke-dasharray="5 4"':''} marker-end="url(#studio-tip)"/>`;
- return `<section class="studio-flow"><header><h2>论文写作流程</h2><form method="dialog"><button autofocus>关闭</button></form></header>
+ if(compact){
+  const sequence=[...rows,['批注学习与规则升级','论文完成后，由用户主动触发']];
+  return `<section class="studio-flow"><svg role="img" aria-label="论文写作流程图" viewBox="0 0 334 629" xmlns="http://www.w3.org/2000/svg">
+   ${sequence.map(([label,detail],i)=>`<g transform="translate(6 ${i*89+5})">
+    <rect width="322" height="74" rx="10" fill="${i===3?'#145b55':i===6?'#faf4e6':'#eff7f4'}"/>
+    <g fill="${i===3?'#fff':'#164e48'}"><text x="14" y="43" font-size="15" font-weight="650">0${i+1}</text>
+    <text x="48" y="27" font-size="16" font-weight="650">${label}</text>
+    <text x="48" y="52" font-size="13">${detail}</text></g>
+    ${i<6?'<path d="M161 75v11m-4-4 4 4 4-4" fill="none" stroke="#43867d" stroke-width="1.6"/>':''}</g>`).join('')}
+   </svg></section>`;
+ }
+ return `<section class="studio-flow">
  <svg role="img" aria-label="论文写作流程图" viewBox="0 0 632 605" xmlns="http://www.w3.org/2000/svg">
  <defs><marker id="studio-tip" markerWidth="7" markerHeight="7" refX="6" refY="3" orient="auto"><path d="M0 0L6 3L0 6Z" fill="#43867d"/></marker></defs>
  ${rows.map(([title,detail],i)=>`<g transform="translate(122 ${10+i*83})">
