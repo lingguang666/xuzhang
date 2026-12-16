@@ -14,6 +14,12 @@ function pnShowRemovedQuotes(comments,hosts){
   const hit=CommentAnchors.resolve(c,hosts);
   if(!hit||!['deleted','replaced'].includes(hit.change)||
      hit.host.text.slice(hit.start,hit.end)===c.quote)continue;
+  // A comment may cover more words than the actual edit. Do not append
+  // its entire quote a second time next to the latest AI deletion.
+  if([...hit.host.el.querySelectorAll('[data-latest-deletion]')].some(mark=>{
+   const at=Number(mark.dataset.revisionOffset);
+   return at>=hit.start&&at<=hit.end||mark.dataset.removedQuote.includes(c.quote);
+  }))continue;
   const key=JSON.stringify([hit.host.index,hit.start,hit.end,c.quote]);
   if(seen.has(key))continue;
   const insertion=pnRange(hit.host.el,hit.start,hit.start);

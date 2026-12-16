@@ -13,6 +13,9 @@ function compact(v,k=''){
 function prepare(name,s,a){
  const types={save_argument_draft:'argument-draft',save_supplement_notes:'supplement-notes',save_methods_workspace:'methods-workspace',save_methods_review:'methods-workspace'};
  if(!types[name])return a;
+ // A whole-paper patch has no chapter snapshot to unpack. The reducer still
+ // validates its scope and the store checks the project's baseRevision.
+ if(name==='save_argument_draft'&&a.nodeId===undefined&&a.document===undefined&&a.expectedBase===undefined)return a;
  const n=s.blueprint.nodes.find(n=>n.id===a.nodeId);if(!n)throw Error('章节不存在');const m=require('./'+types[name]);
  const raw=name==='save_methods_review'?m.reviewBase(s,n):m.base(s,n,a.stage);
  if(a.expectedBase!==raw&&a.expectedBase!==token(raw))throw Error('记录已变化，请重新读取；未覆盖');

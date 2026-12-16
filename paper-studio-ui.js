@@ -65,37 +65,6 @@ function studioPage(paper,tab){
  for(const el of paper.querySelectorAll('[data-studio-field]')){
   el.onchange=()=>{if(!el.isConnected)return;PaperStudio.patch(state,{[el.dataset.studioField]:el.value});save('更新'+PaperStudio.labels[el.dataset.studioField]);};
  }
- if(tab==='content'&&state.latestAIEdit)paper.querySelector('h2').insertAdjacentHTML('afterend',btn('对比上次 AI 修改 · 第 '+state.latestAIEdit.revision+' 版','studio-edits'));
-}
-async function studioEdits(){
- const d=$('#modal'),r=state.latestAIEdit,id=currentId();
- d.innerHTML='<h2>对比上次 AI 修改</h2>'+(r?`<p>第 ${r.revision} 版 · ${esc(new Date(r.at).toLocaleString())}　正文红字为新增或改写部分。下方保留 AI 修改当时的前后文。</p>`:'<p>尚无可核对来源的 AI 改文。下一次 AI 保存正文时会自动记录。</p>')+'<div data-edit-list></div>'+btn('关闭','close');
- const list=d.querySelector('[data-edit-list]');d.showModal();if(!r)return;
- list.textContent='正在读取对应版本…';
- const load=rev=>api('/api/version-history?'+new URLSearchParams({project:id,revision:rev,from:rev}));
- let before,after;
- try{[before,after]=await Promise.all([load(r.revision-1),load(r.revision)])}catch{}
- if(!list.isConnected||currentId()!==id)return;
- const text=(view,node,section)=>{
-  if(node==='@input')return view.paragraphs.find(p=>p.id===section)?.text||'';
-  if(node==='@references')return FullManuscript.references(view.state)||'';
-  const raw=FullManuscript.entries(view.state).find(c=>c.nodeId===node)?.rows.find(row=>row.sectionId===section)?.text||'';
-  return raw;
- };
- list.innerHTML=r.summary.map(x=>{
-  const [node,section]=JSON.parse(x.id);
-  let detail='<p>未取得完整版本，请在版本历史中核对。</p>';
-  if(before&&after){
-   const old=text(before,node,section).split(/\r?\n/),now=text(after,node,section).split(/\r?\n/);
-   let from=0,end=0;
-   while(from<old.length&&from<now.length&&old[from]===now[from])from++;
-   while(end<old.length-from&&end<now.length-from&&old.at(-1-end)===now.at(-1-end))end++;
-   const left=old.slice(from,old.length-end).join('\n').trim(),right=now.slice(from,now.length-end).join('\n').trim();
-   detail='<div class="st-duo"><section><b>修改前</b><div class="st-text">'+esc(left||'（新增）')+'</div></section><section><b>AI 修改后</b><div class="st-text">'+esc(right||'（整段删除）')+'</div></section></div>';
-  }
-  return '<article class="card"><strong>'+esc(x.title)+'</strong><p>'+(x.formatOnly?'格式变化':x.coarse?'大幅改写，逐字定位不确定':'新增 '+x.added+' 字 · 删除 '+x.deleted+' 字')+'</p>'+detail+
-   (state.blueprint.nodes.some(n=>n.id===node)?btn('查看本章','studio-jump','data-node="'+esc(node)+'"'):'')+'</article>';
- }).join('');
 }
 function studioLanguage(){
  const d=$('#modal'),id=currentId(),book=PaperStudio.data(state),draft=structuredClone(book);
@@ -213,9 +182,4 @@ document.addEventListener('click',e=>{
  const a=button.dataset.action;
  if(!a.startsWith('studio-')||TemplateFeatures.family(state)!=='paper')return;
  if(a==='studio-language')studioLanguage();
- if(a==='studio-edits')studioEdits();
- if(a==='studio-jump'){
-  $('#modal').close();pw.fullPreview=false;pw.chapterView='content';pw.view='manuscript';pwSave();
-  document.querySelector('[data-action="wl-chapter"][data-node="'+CSS.escape(button.dataset.node)+'"]')?.click();
- }
 });

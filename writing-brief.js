@@ -30,9 +30,21 @@ const WritingBrief=(()=>{
    if(!text.includes(item.quote)||text.indexOf(item.quote)!==text.lastIndexOf(item.quote))throw Error('改动涉及受保护原文，请保留原句或先在成稿内容中单独解除保护');
   }
  }
- function save(s,id,d,expected){node(s,id);if(base(s,id)!==expected)throw Error('方案已变化，请重读并合并');if(!d||Array.isArray(d)||Object.values(d).some(v=>typeof v!=='string'||v.length>100000))throw Error('方案字段须为文本且不超过100000字');s.paperWorkflow||={version:1,active:'argument',nodes:{},history:[]};s.paperWorkflow.nodes||={};s.paperWorkflow.history||=[];const w=s.paperWorkflow.nodes[id]||={};s.paperWorkflow.history.push({kind:'writing-brief',nodeId:id,at:new Date().toISOString(),before:structuredClone(w.writingBrief||null),browserLegacy:structuredClone(node(s,id).writingBrief||null)});const prior=read(s,id);
- if(d.paragraphPlan===undefined&&prior.paragraphPlan)d={...d,paragraphPlan:prior.paragraphPlan};
- paragraphs(d);w.writingBrief=structuredClone(d);return d;}
+ function save(s,id,d,expected){
+  if(base(s,id)!==expected)throw Error('方案已变化，请重读并合并');
+  if(!d||typeof d!=='object'||Array.isArray(d)||!Object.keys(d).length||Object.values(d).some(v=>typeof v!=='string'||v.length>100000))throw Error('请提供待更新的方案字段，单项不超过100000字');
+  const prior=read(s,id);
+  for(const key of Object.keys(d))if(key!=='paragraphPlan'&&!fields.includes(key)&&!Object.hasOwn(prior,key))throw Error('未知的章节方案字段 '+key);
+  // Omitted fields, including a manually edited paragraph plan, survive a
+  // partial sync. Passing an explicit empty string clears just that field.
+  const next={...prior,...d};
+  paragraphs(next);
+  s.paperWorkflow||={version:1,active:'argument',nodes:{},history:[]};
+  s.paperWorkflow.nodes||={};s.paperWorkflow.history||=[];
+  const w=s.paperWorkflow.nodes[id]||={};
+  s.paperWorkflow.history.push({kind:'writing-brief',nodeId:id,at:new Date().toISOString(),before:structuredClone(w.writingBrief||null),browserLegacy:structuredClone(node(s,id).writingBrief||null)});
+  w.writingBrief=structuredClone(next);return next;
+ }
  function migrate(s,id){const n=node(s,id),w=s.paperWorkflow?.nodes?.[id];if(w?.writingBrief)return false;const d=read(s,id);if(!Object.values(d).some(v=>v.trim()))return false;save(s,id,d,base(s,id));return true;}
  return {paragraphFields,paragraphs,lockedText,guard,fields,read,base,save,migrate,legacy};
 })();

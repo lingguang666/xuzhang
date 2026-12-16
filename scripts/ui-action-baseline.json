@@ -10,7 +10,7 @@
       "wl-chapter/I-0": 1, "wl-chapter/I-1": 1, "wl-chapter/I-2": 1, "wl-references": 1, "wl-rules": 1
     },
     "paper": {
-      "fm-export-word": 1, "studio-edits": 1, "studio-language": 1,
+      "fm-export-word": 1, "studio-language": 1,
       "wl-chapter/I-3": 1, "wl-chapter/I-4": 1
     },
     "sixChapters": {"wl-chapter/I-5": 1},
@@ -29,7 +29,7 @@
       "ad-add": 1, "ad-discard": 1, "ad-export": 1, "ad-save": 1, "ad-sync": 1, "ad-undo": 1,
       "wl-legacy-plan": 1, "wl-save-brief": 2, "BUTTON": 5, "SELECT": 14, "SUMMARY": 15, "TEXTAREA": 38
     },
-    "content": {"fm-edit": 1, "studio-edits": 1, "BUTTON": 3, "SELECT": 15, "SUMMARY": 8, "TEXTAREA": 15},
+    "content": {"fm-edit": 1, "BUTTON": 3, "SELECT": 15, "SUMMARY": 8, "TEXTAREA": 15},
     "preview": {
       "annotate": 1, "fm-edit-title": 1, "fm-edit": 2, "pw-focus": 1, "pw-view": 2,
       "BUTTON": 3, "SELECT": 14, "SUMMARY": 8, "TEXTAREA": 14

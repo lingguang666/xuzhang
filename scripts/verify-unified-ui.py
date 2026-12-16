@@ -35,7 +35,8 @@ JSON.parse(process.env.FIXTURE_IDS).forEach((type,i)=>{
  const id='p-'+String(i+1).padStart(16,'0'),input=presets.template(type);
  input.项目名称=names[i];input.目标='比较不同条件下的过程特征，解释观察到的差异。';
  store.addProject({id,name:names[i],input});
- if(type.startsWith('paper'))store.mutate(id,1,'demo-sample-ui-'+i,{},s=>{
+ // Seed a pre-existing manuscript, without simulating a new AI task.
+ if(type.startsWith('paper'))store.mutate(id,1,'demo-sample-ui-'+i,{tool:'import_paper_docx'},s=>{
  s.paperWorkflow||={version:1,active:'argument',nodes:{},history:[]};s.paperWorkflow.nodes[s.blueprint.nodes[0].id]={introManuscript:{draft:'不同测点的温度随时间变化，峰值出现的时刻也有差异。\\n\\n图 1 给出了各测点的温度变化。'}};
  s.comments.push({id:'n1',author:'我',status:'todo',text:'说明两组曲线的差异。',segments:[],quote:'测点',workflowNode:s.blueprint.nodes[0].id,workflowStage:'manuscript'});
  });
@@ -89,7 +90,7 @@ def check_navigation(data, template, label):
         expected += [["wl-references", "参考文献"]]
         assert data["chapters"] == expected, (label, data["chapters"])
         assert data["outline"] == [["org-outline", "全文框架"]], (label, data["outline"])
-        assert ["studio-edits", "对比上次 AI 修改"] in data["nav"], label
+        assert not any(a == "studio-edits" for a, _ in data["nav"]), label
 
 
 def exercise_paper_navigation(page, template):
@@ -102,9 +103,6 @@ def exercise_paper_navigation(page, template):
     nav.locator("[data-action=org-outline]").click()
     modal.locator(".outline-map").wait_for()
     assert modal.locator("[data-outline-node]").count() == len(PAPER_CHAPTERS[template])
-    modal.locator("[data-action=close]").click()
-    nav.locator("[data-action=studio-edits]").click()
-    modal.locator("[data-edit-list]").wait_for(state="attached")
     modal.locator("[data-action=close]").click()
     nav.locator("[data-action=wl-references]").click()
     page.wait_for_function("""() => {

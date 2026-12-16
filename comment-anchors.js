@@ -187,26 +187,17 @@ const CommentAnchors=(()=>{
    group[key]={version:newVersion,ranges};
   }
  }
- function trackPresentationMarks(before,after,oldHosts,newHosts){
-  const marks=require('./text-strikes'),full=require('./full-manuscript'),engine=require('./results-workspace');
+ // Manual styles follow their text. Only paper-edits owns AI review marks.
+ function rebasePresentationMarks(after,oldHosts,newHosts){
+  const {pptKey}=require('./text-strikes'),{token}=require('./results-workspace');
   const visible=h=>['title','screen','claim','notes'].includes(h.location.field);
-  const oldByKey=new Map(oldHosts.filter(visible).map(h=>[marks.pptKey(h.node,h.section),h]));
-  const changes={};let changed=false;
+  const prior=new Map(oldHosts.filter(visible).map(h=>[pptKey(h.node,h.section),h]));
   for(const h of newHosts.filter(visible)){
-   const key=marks.pptKey(h.node,h.section),old=oldByKey.get(key);
-   oldByKey.delete(key);
-   if((old?.text||'')===h.text)continue;
-   changed=true;
-   const latest=full.revisionRanges(old?.text||'',h.text,true);
-   changes[JSON.stringify([h.node,h.section])]=latest;
-   if(old)rebaseMarks(after,key,old.text,h.text,engine.token(old.text),latest.version);
+   const key=pptKey(h.node,h.section),old=prior.get(key);
+   prior.delete(key);
+   if(old&&old.text!==h.text)rebaseMarks(after,key,old.text,h.text,token(old.text),token(h.text));
   }
-  for(const key of oldByKey.keys()){delete after.textColors?.[key];delete after.textStrikes?.[key];changed=true;}
-  if(changed){
-   for(const [key,record] of Object.entries(after.textColors||{}))if(key.startsWith('presentation:'))
-    record.ranges=record.ranges.filter(r=>!['#b5463c','#dc2626','#ff0000'].includes(String(r.color).toLowerCase()));
-   after.latestPresentationMarks=changes;
-  }else if(before.latestPresentationMarks)after.latestPresentationMarks=before.latestPresentationMarks;
+  for(const key of prior.keys()){delete after.textColors?.[key];delete after.textStrikes?.[key];}
  }
  function manuscriptHosts(state,chapters=require('./full-manuscript').entries(state),ppt=require('./presentation-workspace').hosts(state)){
   const visible=require('./manuscript-preview').visibleText;
@@ -221,20 +212,15 @@ const CommentAnchors=(()=>{
   const oldRows=rows(oldChapters),newRows=rows(newChapters);
   const presentation=require('./presentation-workspace');
   const oldPpt=presentation.hosts(before),newPpt=presentation.hosts(after);
-  trackPresentationMarks(before,after,oldPpt,newPpt);
+  rebasePresentationMarks(after,oldPpt,newPpt);
   const oldHosts=manuscriptHosts(before,oldChapters,oldPpt),newHosts=manuscriptHosts(after,newChapters,newPpt);
-  const changes={};
   for(const row of newRows){
+   const key='manuscript:'+row.node+':'+row.section;
+   if(!after.textColors?.[key]&&!after.textStrikes?.[key])continue;
    const old=oldRows.find(h=>h.node===row.node&&h.section===row.section);
-   if((old?.text||'')!==row.text){
-    const latest=full.revisionRanges(old?.text||'',row.text);changes[JSON.stringify([row.node,row.section])]=latest;
-    const key='manuscript:'+row.node+':'+row.section;
-    if(old&&(after.textColors?.[key]||after.textStrikes?.[key]))rebaseMarks(after,key,old.text,row.text,require('./results-workspace').token(old.text),latest.version);
-   }
+   const {token}=require('./results-workspace');
+   if(old&&old.text!==row.text)rebaseMarks(after,key,old.text,row.text,token(old.text),token(row.text));
   }
-  const removed=oldRows.some(old=>!newRows.some(h=>h.node===old.node&&h.section===old.section));
-  if(Object.keys(changes).length||removed){full.resetReviewReds(after);after.latestManuscriptMarks=changes;}
-  else if(before.latestManuscriptMarks)after.latestManuscriptMarks=before.latestManuscriptMarks;
   const prior=new Map(feed.collect(before,sourceBefore).map(c=>[c.id,c]));
   let oldParagraphs,newParagraphs;
   after.overrides||={};

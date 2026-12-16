@@ -30,15 +30,75 @@ function pwPaintRange(box,start,end,style,flag){
   Object.assign(span.style,style);if(flag)span.dataset[flag]='true';if(flag==='revisionUnresolved')span.title='本段有改动，具体字词请在版本对照中核对';part.replaceWith(span);span.append(part);
  }
 }
+// AI revisions are indexed in the clean preview's UTF-16 text. Deleted text
+// exists only in a CSS ::before label, never in Text nodes, selection or export.
+function pwRevision(text,nodeId,sectionId='',presentation=false,heading=''){
+ const key=JSON.stringify(heading?[nodeId,sectionId,heading]:[nodeId,sectionId]);
+ const record=(presentation?state.latestPresentationMarks:state.latestManuscriptMarks)?.[key];
+ return record&&record.version===ResultsWorkspace.token(text)?record:null;
+}
+function pwDeletion({at,text}){
+ const mark=document.createElement('span');
+ mark.className='pn-removed-quote';mark.dataset.removedQuote=text;
+ mark.dataset.latestDeletion='true';mark.dataset.revisionOffset=at;
+ mark.setAttribute('role','note');mark.setAttribute('aria-label','AI 删除的原文：'+text);
+ return mark;
+}
+function pwDrawRevisions(box,record){
+ if(!record)return;
+ const ranges=record.ranges||[],deletions=record.deletions||[];
+ const walker=document.createTreeWalker(box,NodeFilter.SHOW_TEXT),nodes=[];
+ let node,offset=0,ri=0,di=0;
+ while((node=walker.nextNode()))if(node.length)nodes.push(node);
+ // Split each text node once, retaining the Markdown elements around it.
+ for(const n of nodes){
+  const end=offset+n.length;
+  const piece=document.createDocumentFragment();
+  let at=offset;
+  while(at<end){
+   while(ri<ranges.length&&ranges[ri][1]<=at)ri++;
+   while(di<deletions.length&&deletions[di].at<=at){
+    const d=deletions[di++];
+    if(d.at===at&&d.text)piece.append(pwDeletion(d));
+   }
+   const range=ranges[ri],added=range&&range[0]<=at;
+   const stop=Math.min(end,deletions[di]?.at??end,range?.[added?1:0]??end);
+   if(!(stop>at))break;
+   if(at===offset&&stop===end&&!added&&!piece.childNodes.length)break;
+   const str=n.data.slice(at-offset,stop-offset);
+   if(added){
+    const span=document.createElement('span');
+    span.dataset.latestRevision='true';span.style.color='#dc2626';span.textContent=str;
+    piece.append(span);
+   }else piece.append(str);
+   at=stop;
+  }
+  if(at===end)n.replaceWith(piece);
+  offset=end;
+ }
+ // End-of-field and empty drafts have no following Text node.
+ const last=nodes.length?box.lastElementChild:null;
+ const tail=last?.matches('p,h1,h2,h3,h4,h5,h6')?last:box;
+ for(const d of deletions.slice(di))if(d.at===offset&&d.text)tail.append(pwDeletion(d));
+ for(const [a,b] of record.unresolved||[])pwPaintRange(box,a,b,{textDecoration:'underline dotted #8a9095'},'revisionUnresolved');
+}
+function pwPlainRevision(html,record){
+ if(!record)return html;
+ const box=document.createElement('div');box.innerHTML=html;
+ pwDrawRevisions(box,record);
+ return box.innerHTML.replace(/\r/g,'&#13;');
+}
+function pwHeadingPreview(text,nodeId,heading,sectionId=''){
+ return pwPlainRevision(esc(text),pwRevision(text,nodeId,sectionId,false,heading));
+}
 function pwColorPreview(text,nodeId,sectionId='',plain=false){
  const html=plain?esc(text).replace(/\r/g,'&#13;'):ManuscriptPreview.render(text);
  const key=plain?TextStrikes.pptKey(nodeId,sectionId):TextStrikes.key(nodeId,sectionId);
- const latest=(plain?state.latestPresentationMarks:state.latestManuscriptMarks)?.[JSON.stringify([nodeId,sectionId])];
+ const latest=pwRevision(text,nodeId,sectionId,plain);
  const colors=state.textColors?.[key],strikes=state.textStrikes?.[key];
  if(!colors&&!strikes&&!latest)return html;
- const v=ResultsWorkspace.token(text),box=document.createElement('div');box.innerHTML=html;
- if(latest?.version===v)for(const [a,b] of latest.ranges)pwPaintRange(box,a,b,{color:'#dc2626'},'latestRevision');
- if(latest?.version===v)for(const [a,b] of latest.unresolved||[])pwPaintRange(box,a,b,{textDecoration:'underline dotted #8a9095'},'revisionUnresolved');
+ const v=latest?.version||ResultsWorkspace.token(text),box=document.createElement('div');box.innerHTML=html;
+ pwDrawRevisions(box,latest);
  const visible=box.textContent;
  for(const [record,strike] of [[colors,false],[strikes,true]]){
   if(record?.version!==v)continue;
@@ -51,6 +111,25 @@ function pwColorPreview(text,nodeId,sectionId='',plain=false){
  }
  return plain?box.innerHTML.replace(/\r/g,'&#13;'):box.innerHTML;
 }
+// Browsers omit generated content from plain text, but can still copy hidden
+// attributes and inline red styles into HTML pasted into a rich editor.
+document.addEventListener('copy',event=>{
+ if(event.defaultPrevented||!event.clipboardData||event.target?.closest?.('input,textarea,[contenteditable]'))return;
+ const selection=window.getSelection();
+ if(!selection||selection.isCollapsed||selection.rangeCount!==1)return;
+ const range=selection.getRangeAt(0),common=range.commonAncestorContainer;
+ const parent=common.nodeType===1?common:common.parentElement;
+ const selector='[data-latest-deletion],[data-latest-revision]';
+ const inside=parent?.closest(selector);
+ if(!inside&&!parent?.querySelector(selector))return;
+ const clean=document.createElement('div');clean.append(range.cloneContents());
+ if(!inside&&!clean.querySelector(selector))return;
+ clean.querySelectorAll('.pn-removed-quote,[data-pn-marker],[data-inline-note]').forEach(el=>el.remove());
+ clean.querySelectorAll('[data-latest-revision]').forEach(el=>el.replaceWith(...el.childNodes));
+ event.clipboardData.setData('text/plain',selection.toString());
+ event.clipboardData.setData('text/html',clean.innerHTML);
+ event.preventDefault();
+});
 // Manual marks also support keyboard selections and repeated words on the same page.
 let pwMarkSelection=null;
 function pwSelectedRuns(host, start, end){

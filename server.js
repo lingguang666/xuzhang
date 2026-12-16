@@ -73,7 +73,7 @@ const server=http.createServer(async(req,res)=>{try{
    return reply(res,200,{revision:result.revision,counts:result.counts});
   }catch(e){return reply(res,400,{error:e.message})}
  }
- if(req.method==='POST'&&route==='/api/presentation'){const a=await body(req),result=store.mutate(a.projectId,a.baseRevision,a.requestId,a,s=>require('./presentation-workspace').save(s,a.document,a.expectedVersion,store.assets(a.projectId)));return reply(res,200,{...result,project:store.get(a.projectId)})}
+ if(req.method==='POST'&&route==='/api/presentation'){const a=await body(req),result=store.mutate(a.projectId,a.baseRevision,a.requestId,{...a,tool:'web-presentation'},s=>require('./presentation-workspace').save(s,a.document,a.expectedVersion,store.assets(a.projectId)));return reply(res,200,{...result,project:store.get(a.projectId)})}
  if(route==='/api/export-word'||route==='/api/presentation-export'){
   if(req.method!=='POST'){res.setHeader('Allow','POST');fail('请使用 POST 导出已保存版本',405)}
   const input=await body(req);

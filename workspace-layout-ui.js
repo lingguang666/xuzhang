@@ -31,7 +31,7 @@ function wlNavigation(nav){
  nav.innerHTML=(!paper&&general?preview:'')
   +btn(workspace,'nav','data-page="blueprint"')
   +`<div class="wl-chapters" role="group" aria-label="${workspace}">${paper?preview:outline}${links}${paper?references:''}</div>`
-  +(paper?outline+btn('术语与翻译','studio-language')+btn('对比上次 AI 修改','studio-edits'):general?'':preview)
+  +(paper?outline+btn('术语与翻译','studio-language'):general?'':preview)
   +btn('素材管理','nav','data-page="assets"')+(paper?'':references)
   +btn(paper?'规则中心':'写作规则','wl-rules');
  const current=fmActive()?'[data-action="wh-preview"]':page==='review'||page==='blueprint'?'[data-page="blueprint"]':page==='assets'?'[data-page="assets"]':null;

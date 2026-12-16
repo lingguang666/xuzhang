@@ -21,14 +21,14 @@ const afterRename=structuredClone(beforeRename);afterRename.blueprint.nodes[0].t
 A.track(beforeRename,afterRename);assert.equal(afterRename.overrides.head.currentAnchor.change,'replaced');
 const first=fixture(),second=structuredClone(first);
 second.paperWorkflow.nodes.A.introManuscript.draft='**标题**甲新句乙';
-A.track(first,second);
+A.track(first,second);require('../paper-edits').update(first,second,{},2,'mcp','task-2');
 const k=id=>JSON.stringify([id,'']);
 assert.deepEqual(second.latestManuscriptMarks[k('A')].ranges,[[3,4]]);
 const third=structuredClone(second);third.paperWorkflow.nodes.B.methodsManuscript.draft='新方法';
-A.track(second,third);
+A.track(second,third);require('../paper-edits').update(second,third,{},3,'mcp','task-3');
 assert.deepEqual(Object.keys(third.latestManuscriptMarks),[k('B')]);
 const fourth=structuredClone(third);fourth.paperWorkflow.nodes.B.methodsManuscript.draft='方法';
-A.track(third,fourth);assert.deepEqual(fourth.latestManuscriptMarks[k('B')].ranges,[]);
+A.track(third,fourth);require('../paper-edits').update(third,fourth,{},4,'mcp','task-4');assert.deepEqual(fourth.latestManuscriptMarks[k('B')].ranges,[]);
 console.log('PASS latest-only revision colors across chapters, rendered Markdown offsets and deletion-only reset');
 
 const removedSecond={author:'我',quote:'电池',workflowStage:'manuscript',workflowNode:'A',workflowTarget:{key:'rendered-draft',sectionId:'1',previewSnapshot:'电池在前，末尾电池',start:7,end:9}};

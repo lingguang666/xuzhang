@@ -34,7 +34,7 @@ const ArgumentDraft=(()=>{
   return {whole:load('whole'),chapter:load('chapter:'+id)};
  }
  function updateZones(s,id,changes){
-  if(!s.blueprint.nodes.some(n=>n.id===id))throw Error('论证章节不存在');
+  if((id!==undefined||Object.hasOwn(changes,'chapter'))&&!s.blueprint.nodes.some(n=>n.id===id))throw Error('论证章节不存在');
   const current=zones(s,id),updates=[];
   for(const [scope,values] of Object.entries(changes)){
    if(!['whole','chapter'].includes(scope)||!values||typeof values!=='object')throw Error('论证范围无效');

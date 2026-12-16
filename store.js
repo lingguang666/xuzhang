@@ -80,11 +80,11 @@ function openStore(root,{sourceFile,skipLegacyImport=false}={}){
  }
  const get=active;
  const validateMaterials=(id,s)=>{const assets=db.prepare('SELECT body FROM assets WHERE project_id=?').all(s.assetsProject||id).map(r=>JSON.parse(r.body));for(const [key,r] of Object.entries(s.materialRecords||{})){if(key!==r.id)throw error('材料编号与记录不一致');require('./material-records').validate(s,assets,r);}};
- const put=(id,s,revision,origin)=>{const prior=get(id);
+ const put=(id,s,revision,origin,batch)=>{const prior=get(id);
  if(prior)require('./writing-brief').guard(prior.state,s,origin==='edit');
  let beforeSource={},afterSource={};try{if(prior)beforeSource=relations.sourceFor({db},prior.state);afterSource=relations.sourceFor({db},s)}catch{}require('./comment-feed').stamp(prior?.state,s,beforeSource,afterSource,revision);
   if(prior)require("./paper-rule-trace").record(db,id,prior.state,s,revision,origin);
-  if(prior)require('./paper-edits').update(prior.state,s,afterSource,revision,origin);
+  if(prior)require('./paper-edits').update(prior.state,s,afterSource,revision,origin,batch,beforeSource);
   commentLearning.capture(db,id,prior?.state,s,beforeSource,afterSource,revision,undefined,origin);
   writable(id);const packed=archive.pack(db,id,statePaths(archive.copyForSave(s),true),revision,afterSource);
   s.impacts=packed.impacts;const body=JSON.stringify(packed);
@@ -152,7 +152,7 @@ function openStore(root,{sourceFile,skipLegacyImport=false}={}){
    put(id,s,(get(id)?.revision||0)+1,'browser');result.imported.push(id);
   }else if(JSON.stringify(get(id).state)!==JSON.stringify(s)){result.preserved.push(id)}}db.prepare('INSERT INTO migrations VALUES(?,?,?)').run(migrationId,JSON.stringify(result),new Date().toISOString());return result});
  }
- function commitRevision({id,baseRevision,key,digest,mode},prepare){
+ function commitRevision({id,baseRevision,key,digest,mode,batch},prepare){
   const browser=mode==='browser';
   return tx(()=>{
    const prior=db.prepare('SELECT * FROM requests WHERE id=?').get(key);
@@ -171,7 +171,8 @@ function openStore(root,{sourceFile,skipLegacyImport=false}={}){
     const revision=old.revision+1;
     transitions.validate({id,before:old.state,after:state,mode,validateState,validateMaterials});
     relations.reconcile(old.state,state,revision,relations.sourceFor({db},state));
-    result=put(id,state,revision,browser?'edit':'mcp');
+    result=put(id,state,revision,browser?'edit':'mcp',batch);
+    if(batch&&state.latestAIEdit?.revision===revision)result.editBatchId=state.latestAIEdit.editBatchId;
     if(browser)result={...result,impacts:state.impacts};
     if(outcome)Object.assign(result,outcome);
    }
@@ -191,7 +192,8 @@ function openStore(root,{sourceFile,skipLegacyImport=false}={}){
  }
  function mutate(id,baseRevision,requestId,input,change,withOutcome=false){
   writable(id);transitions.validateRequest(baseRevision,requestId);
-  return commitRevision({id,baseRevision,key:'mcp:'+requestId,digest:hash(JSON.stringify({id,baseRevision,input})),mode:'command'},before=>{
+  const batch=input?.tool==='web-presentation'||input?.tool==='import_paper_docx'?null:(input?.editBatchId||requestId);
+  return commitRevision({id,baseRevision,batch,key:'mcp:'+requestId,digest:hash(JSON.stringify({id,baseRevision,input})),mode:'command'},before=>{
    require('./comment-feed').guard(before,relations.sourceFor({db},before),input||{});
    const state=archive.copyForSave(before);
    const outcome=change(state);

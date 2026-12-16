@@ -175,12 +175,10 @@ const TermEditor = (() => {
     }
     try{
       for(const job of jobs.values())job.next=Terminology.replacement(job.row.text,job.hits);
-      const marks={};
       for(const {row,next} of jobs.values()){
         FullManuscript.revise(state,row.nodeId,row.sectionId,row.text,next);
-        Object.assign(marks,state.latestManuscriptMarks);
       }
-      if(jobs.size){if(TemplateFeatures.family(state)!=='paper')state.latestManuscriptMarks=marks;save('按术语约定修改所选原文');}
+      if(jobs.size)save('按术语约定修改所选原文');
       close();renderContent();
     }catch(err){toast(err.message);}
   }

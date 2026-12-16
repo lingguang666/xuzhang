@@ -32,7 +32,6 @@ const FullManuscript=(()=>{
  }
  const w=s.paperWorkflow.nodes[node];let doc=w;for(const k of r.path)doc=doc[k];s.paperWorkflow.history||=[];s.paperWorkflow.history.push({kind:'manual-manuscript-revision',nodeId:node,sectionId:section,path:r.path,at:new Date().toISOString(),before:structuredClone(doc),textColors:structuredClone(s.textColors?.['manuscript:'+node+':'+section]||null),textStrikes:structuredClone(s.textStrikes?.['manuscript:'+node+':'+section]||null)});doc.draft=text;
  resetReviewReds(s);
- if(typeof window!=='undefined'&&PaperPresets.workspaceFamily(s)!=='paper')s.latestManuscriptMarks={[JSON.stringify([node,section||''])]:revisionRanges(expected,text)};
  const key='manuscript:'+node+':'+section,version=engine().token(expected);
  if(s.textColors?.[key]||s.textStrikes?.[key]){
   const anchors=typeof module!=='undefined'&&module.exports?require('./comment-anchors'):CommentAnchors;

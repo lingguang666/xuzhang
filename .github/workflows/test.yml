@@ -25,3 +25,7 @@ jobs:
         run: python -X utf8 scripts/verify-unified-ui.py
       - name: Verify paper cards and PDF recovery
         run: python -X utf8 scripts/verify-material-cards.py
+      - name: Verify paper prompts and clean manuscript exports
+        run: |
+          python -X utf8 scripts/verify-grill-prompts.py
+          python -X utf8 scripts/verify-inline-revisions.py
