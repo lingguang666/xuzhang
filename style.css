@@ -322,6 +322,8 @@ dialog.outline-map-dialog{width:min(1000px,94vw);max-width:94vw}
 ::highlight(fr-current){background-color:#bedaf9;text-decoration:underline}
 
 /* Generated content stays outside DOM text offsets and copyable manuscript text. */
+.fm-imported .para:has(>.comment-pin){padding-right:32px}
+.fm-imported .para>.comment-pin{right:2px;min-width:23px}
 .pn-removed-quote{user-select:none;pointer-events:none}
 .pn-removed-quote::before{content:attr(data-removed-quote);color:#646e78;text-decoration:line-through solid #dc2626;text-decoration-thickness:2px;white-space:pre-wrap;overflow-wrap:anywhere}
 @media print{.pn-removed-quote{display:none}}

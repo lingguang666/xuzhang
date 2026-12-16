@@ -49,6 +49,8 @@ input.内容[0].草稿='用于核对的旧表述。';
 db.addProject({id,name:'导入稿',input});
 db.mutate(id,1,'import-revision-1',{tool:'submit_draft'},s=>{
  s.manuscript={edits:{'import-0-0':{text:'用于核对的新表述。'}},changes:[]};
+ s.comments.push({id:'N-test',author:'我',status:'todo',text:'核对表达',quote:'表述',
+  segments:[{block:'import-0-0',start:6,end:8}]});
 });
 db.close();
 """
@@ -158,7 +160,10 @@ def exercise(browser, base):
     page.wait_for_function("() => !document.querySelector('#app').inert")
     check(page, ".fm-imported [data-pid=import-0-0]", "用于核对的新表述。", 5, "旧", "新")
     assert not errors, errors
-    print("PASS edited source paragraph")
+    page.locator('.fm-imported .comment-pin[data-id="N-test"]').click()
+    check(page, ".fm-imported [data-pid=import-0-0]", "用于核对的新表述。", 5, "旧", "新")
+    assert not errors, errors
+    print("PASS edited source paragraph and comment pin")
 
 
 def main():
