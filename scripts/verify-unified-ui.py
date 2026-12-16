@@ -100,6 +100,12 @@ def exercise_paper_navigation(page, template):
     for action in ("wh-check", "wh-reload", "wh-restart", "storage-open", "archive-open"):
         assert modal.locator(f"[data-action={action}]").is_visible(), (template, action)
     modal.locator("[data-action=close]").click()
+    nav.locator("[data-action=wl-rules]").click()
+    modal.locator("[data-action=rc-project]").click()
+    modal.locator("[data-action=wl-rule]").first.click()
+    modal.locator("#wl-rule-form textarea").wait_for()
+    modal.locator("[data-action=wl-rules]").click()
+    modal.locator("[data-action=close]").click()
     nav.locator("[data-action=org-outline]").click()
     modal.locator(".outline-map").wait_for()
     assert modal.locator("[data-outline-node]").count() == len(PAPER_CHAPTERS[template])
