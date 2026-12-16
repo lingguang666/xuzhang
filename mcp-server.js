@@ -60,7 +60,13 @@ function tool(name,description,inputSchema,readOnly,fn){if(require('./task-conte
    return response;
   }
   const response=await directoryCatalog.relay(route,name,input);if(name==='select_project'&&!response.isError){selectedProject=input.projectId;const chosen=JSON.parse(response.content[0].text);selectToolFamily(chosen.family)}return response;
- }let result=await fn(input);if(!mergedTools.has(name)&&name!=='relocate_project'&&!(name==='read_task_context'&&input.writing))result=prepareResponse(name,input,result);return {content:[{type:'text',text:JSON.stringify(result)}]}}catch(e){return {isError:true,content:[{type:'text',text:JSON.stringify({error:e.message,status:e.status||400,requestedProjectId:input.projectId||null,selectedProjectId:selectedProject})}]}}});registeredTools.set(name,registration)}
+ }
+ let result=await fn(input);
+ // Tool visibility belongs to this connection. A directory project lives in
+ // its own database, so its local catalog entry is the only metadata here.
+ if(name==='read_template_capabilities'&&directoryCatalog.remote(route)){
+  result={...result,projectId:routedId,name:result.name||route.name};
+ }else if(!mergedTools.has(name)&&name!=='relocate_project'&&!(name==='read_task_context'&&input.writing))result=prepareResponse(name,input,result);return {content:[{type:'text',text:JSON.stringify(result)}]}}catch(e){return {isError:true,content:[{type:'text',text:JSON.stringify({error:e.message,status:e.status||400,requestedProjectId:input.projectId||null,selectedProjectId:selectedProject})}]}}});registeredTools.set(name,registration)}
 
 tool('export_document','应用户要求直接生成已保存版本的文件。outputDirectory 使用用户指定目录或当前对话工作目录的绝对路径。',{projectId:pid,revision:z.number().int().nonnegative(),format:z.enum(['word','pptx','speaker-docx']),outputDirectory:z.string().min(1)},false,async a=>{
  const files=require('node:fs');if(!path.isAbsolute(a.outputDirectory))throw Error('请指定绝对输出目录');

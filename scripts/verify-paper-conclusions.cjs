@@ -142,6 +142,26 @@ async function verify(){
   assertPrivate(reviewed,[...privateValues,c2.claim]);
   assert.deepEqual(full.entries(read().state),original);
   assert.deepEqual(store.get(other),untouched);
+  // A paper in its own folder is served by the directory relay. Asking for
+  // the writing tools must not try to load the paper in the catalog database.
+  const folder=path.join(temp.path,'independent'),projectId='p-4545454545454545';
+  const local=require('../store').openStore(folder);
+  try{
+   local.addProject({id:projectId,name:'独立论文',input:presets.template('paper-research')});
+   const catalog=new (require('node:sqlite').DatabaseSync)(path.join(temp.path,'项目索引.sqlite'));
+   try{catalog.prepare('INSERT INTO dirs(id,name,dir) VALUES(?,?,?)').run(projectId,'独立论文',folder)}
+   finally{catalog.close()}
+   await A.call('select_project',{projectId});
+   const caps=await A.call('read_template_capabilities',{projectId,view:'interfaces',groups:['writing']});
+   assert.equal(caps.projectId,projectId);assert(caps.tools.includes(first)&&caps.tools.includes(second));
+   const current=await A.call('read_template_capabilities',{projectId});
+   assert.equal(current.projectId,projectId);
+   const rev=local.get(projectId).revision;
+   await A.call(first,{projectId,baseRevision:rev,requestId:'independent-conclusion',reason:'保存已确认的结论',conclusions:[c1]});
+   assert.equal(local.get(projectId).state.paperConclusions.items[0].claim,c1.claim);
+   assert(snippets(await A.search('C1',{projectId})).includes(c1.claim));
+   assert.equal(read().state.paperConclusions.items[0].claim,changed.claim);
+  }finally{local.close()}
   console.log('PASS confirmed-only conclusions, dependency invalidation, paragraph links, independent connections and private writing inputs');
  }finally{
   await Promise.all(clients.map(client=>client.close()));
