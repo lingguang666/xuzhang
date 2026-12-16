@@ -15,11 +15,31 @@ function openNewManuscriptChanges(){
   document.querySelector('.paper [data-latest-deletion],.paper [data-latest-revision]')?.scrollIntoView({block:'center'});
  });
 }
+const wsPageClasses={outline:'outline-page','paper-language':'studio-language-page',rules:'rule-center-page'};
+function openWorkspacePage(target){
+ if(!Object.hasOwn(wsPageClasses,target)||softwareProject()||!fmFlush())return;
+ if(target==='paper-language'&&TemplateFeatures.family(state)!=='paper')return;
+ if(page===target)return;
+ page=target;composer=false;shell();window.scrollTo(0,0);
+}
+document.addEventListener('click',event=>{
+ const button=event.target.closest('[data-action]');
+ if(!button)return;
+ const target=({'org-outline':'outline','studio-language':'paper-language','wl-rules':'rules'})[button.dataset.action];
+ if(target)openWorkspacePage(target);
+});
 function renderContent() {
   pwToolsObserver?.disconnect();
-  if (page === 'thought-map') {
-    document.body.classList.remove('paper-workspace');
-    $('#content').innerHTML = tmView();
+  if (Object.hasOwn(wsPageClasses,page)&&!softwareProject()) {
+    document.body.classList.remove('paper-workspace','wl-chapter','mat-argument');
+    const host=document.createElement('section');
+    host.className='ws-page '+wsPageClasses[page];
+    $('#content').replaceChildren(host);
+    wlMount();wlCompactTools();presentationMount();
+    if(page==='outline')renderPaperFrame(host);
+    else if(page==='rules')renderRuleCenter(host);
+    else studioLanguage(host);
+    return;
   } else {
     pwPreparePage();
     if (softwareProject()) pw = pwPrefs();
@@ -39,7 +59,6 @@ function renderContent() {
     adMount();
     rwMount();
     snMount();
-    tmMountEntry();
   }
   rjMount();
   fwMount();

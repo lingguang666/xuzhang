@@ -21,7 +21,7 @@ const TermEditor = (() => {
   }
   function close(){if(view)view.dialog.close();}
   async function open(term=''){
-    if(!fmActive()||!fmFlush())return;
+    if((!fmActive()&&page!=='paper-language')||!fmFlush())return;
     if(view)close();
     const dialog=document.createElement('dialog');
     dialog.className='term-dialog';dialog.setAttribute('aria-label','项目术语表');

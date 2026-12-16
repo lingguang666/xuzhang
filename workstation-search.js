@@ -12,7 +12,7 @@ const fold=s=>s.normalize('NFKC').toLowerCase();
 const clean=s=>typeof s==='string'?s.replace(/\s+/gu,' ').trim():'';
 const version=v=>'sha256:'+createHash('sha256').update(JSON.stringify(v)).digest('hex');
 const active=r=>r.enabled!==false&&(!r.lifecycle||r.lifecycle==='active');
-const fields={recognition:'本章认识',order:'论述顺序',explanations:'论证关系',materials:'材料安排',preserve:'保留表述',numbers:'数据概括',transitions:'章节衔接'};
+const fields={task:'章节任务',recognition:'本章认识',order:'论述顺序',explanations:'论证关系',materials:'材料安排',preserve:'保留表述',numbers:'数据概括',transitions:'章节衔接'};
 
 function excerpt(text,at,size){
  let start=Math.max(0,Math.min(text.length-size,at-36)),end=start+size;
@@ -47,6 +47,17 @@ function collect(s,files,nodes,nodeId,add){
    {discussionId:d.id,status,revision:d.revision,...(ids.length===1?{nodeId:ids[0]}:{})});
  }
  const book=studio.data(s);
+ if(s.paperConclusions){
+  const D=require('./paper-conclusions');
+  for(const r of D.graph(s)){
+   if(nodeId&&!r.uses.some(u=>u.nodeId===nodeId))continue;
+   const position=D.usesText(r);
+   add('conclusion',r.id,'全文论证草稿',r.id+' · '+D.labels[r.status]+' · 论证关系',[
+    r.claim,r.evidence,r.figures,r.question,...(r.materialIds||[]),
+    r.dependsOn?.length?'依据 '+r.dependsOn.join('、'):'',r.downstream.length?'影响 '+r.downstream.join('、'):'',position
+   ],{conclusionId:r.id,status:r.status});
+  }
+ }
  for(const [field,title] of Object.entries(studio.labels)){
   const kind=field==='report'?'report':field==='research'?'argument':'plan';
   add(kind,field,'全文',title,[book[field]],{field});
@@ -128,7 +139,7 @@ function search(store,{projectId,query,nodeId,offset=0,limit=5,maxChars=6000,kno
   const score=terms.filter(term=>normalizedHeading.includes(term)).length;
   const id=projectId+':lookup:'+kind+':'+version([locator.nodeId,recordKey]).slice(7,31);
   const at=Math.min(...positions);
-  let snippet=excerpt(text,at,176);
+  let snippet=excerpt(text,at,kind==='conclusion'?640:176);
   // Compatibility characters can expand when normalized, shifting the match.
   if(!fold(snippet).includes(terms[positions.indexOf(at)]))snippet=excerpt(normalized,at,176);
   const content={source:excerpt(clean(source),0,52),title:excerpt(heading,0,56),...locator,snippet};

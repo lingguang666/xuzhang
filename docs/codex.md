@@ -109,13 +109,22 @@ argument.dualArgument提供两线规则、字段、汇合记录及缺失关联�
 ### 论文工作区按需读取
 read_argument_draft/read_supplement_notes及read_project_section返回短expectedBase/sourceSnapshot，保存时原样回传。方法章优先read_methods_workspace(stage=argument/manuscript/review)。历史用list_workspace_history及read_workspace_history按章节、类型、字段分页读取；不默认加载旧正文。read_project_section comments默认paper且排除deletedAt，核查意见指定commentScope=review，历史追溯显式includeDeleted=true。超过24000字符的上述读取返回packetId；用read_workspace_packet按nextOffset拼接完整JSON，缓存只在当前连接保留最近12包，过期重新读取。缓存内容为读取时不可变快照，写入仍核对版本，不能把目录或片段当完整内容。
 
-## 思路浏览
-章节任务与跨章依赖通过read_thought_map读取，AI使用propose_thought_map提出调整，用户在网页比较并采纳。详细接口与使用约定见 ../thought-map-guide.md。
+## 全文框架与统一写作方案
+
+论文的全文框架整合写作总览、论证关系和章节关系。写作总览、章节关系和成稿读取同一份全文目标和章节任务。优先使用已保存的 `studio.objective` 和 `document.task`。旧项目缺字段时沿用原有记录，遇到不同版本可展开“核对旧记录”查看来源。已明确清空的字段保持为空。
+
+两轮讨论均由用户主动同步。只写用户确认的结论、依据和写作安排。提问、讨论过程、未决定的选项以及下次要问什么都留在对话里。已有数据足够时直接沿用，需要查证时才用 `read_task_context(query)` 按编号或关键词查项目记录。
+
+第一轮用 `save_argument_draft` 的 `conclusions` 增量更新。例如一条记录可以是 `{"id":"C1","claim":"两组峰值接近","evidence":"表 1 第 2、3 行","figures":"图 2","status":"confirmed"}`。编号在项目内稳定。可用 `question` 标识研究问题，用 `materialIds` 关联素材，用 `dependsOn` 引用其他结论编号。新增和修改都要带 `confirmed` 和有效依据。不要用空的假设填补材料缺口。
+
+第二轮只维护一份写作方案。通过 `save_writing_brief` 更新全文目标、章节任务和段落设计。`document.paragraphPlan` 是段落数组的 JSON 字符串，每段用 `conclusionIds` 关联编号，多个编号以逗号分隔。结论或其关联材料记录变化时，下游结论与引用段落提示复核。正文生成只接收通过核对的结论内容。核对关联后再提交段落数组，普通字段更新省略 `paragraphPlan`。网页中核对完本章段落依据后点击对应按钮并保存。
+
+章节关系可按需用 `read_thought_map` 查看。用 `propose_thought_map` 提交跨章联系的调整，用户在“全文框架 → 章节关系”查看差异并采纳。已绑定的正式目标和章节任务在写作方案中修改。图中的提议不能改写这些字段。
 
 
 ## 论文导航与素材管理
 
-左侧“论文工作区”先列全文预览，随后是已有章节和参考文献。摘要在最前，其他章节遵循稿件顺序。全文框架单独打开，项目管理与连接操作在顶部“工具与连接”。论文、通用写作和汇报在预览原位显示最近一轮 AI 改稿。新增文字标红，旧字显示删除线。再次打开项目遇到新改稿时会进入预览，之后可自行切换章节。手工批注与文字标记仍可单独使用。
+左侧“论文工作区”先列全文预览，随后是已有章节和参考文献。摘要在最前，其他章节遵循稿件顺序。全文框架、术语与翻译和规则中心与素材管理一样在主内容区切换，项目管理与连接操作在顶部“工具与连接”。论文、通用写作和汇报在预览原位显示最近一轮 AI 改稿。新增文字标红，旧字显示删除线。再次打开项目遇到新改稿时会进入预览，之后可自行切换章节。手工批注与文字标记仍可单独使用。
 
 同一轮尽量一次批量写入。正文跨工具或多次保存时，各请求用不同的 `requestId`，重试使用原编号。首笔实际改稿默认返回以其请求号为值的 `editBatchId`，后续同轮写入沿用此值，换客户端时也要传递。也可从第一笔起指定一个唯一的批次编号。下一轮省略或更换批次编号。只改批注、仅同步方案和手工保存不会开启新一批。标记由工作站计算，无需 AI 手动插入颜色、删除线或旧文。旧客户端没传批次时每笔独立改稿分别计算。
 

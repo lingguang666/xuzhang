@@ -15,6 +15,7 @@ function validateState(id,s){
  if(s.thoughtMap){require('./thought-map').validate(s.thoughtMap.document);if(!Array.isArray(s.thoughtMap.history)||!Array.isArray(s.thoughtMap.proposals))throw error('思路记录无效');for(const p of s.thoughtMap.proposals)require('./thought-map').validate(p.document);}
  for(const n of Object.values(s.paperWorkflow?.nodes||{}))if(n.researchJudgment){require('./research-judgment').validate(n.researchJudgment.document);if(!Array.isArray(n.researchJudgment.history))throw error('研判历史无效');}
  if(s.presentation)require('./presentation-workspace').validate(s,s.presentation);
+ if(s.paperConclusions!==undefined)require('./paper-conclusions').validate(s.paperConclusions);
  if(s.paperStudio!==undefined)require('./paper-studio').validate(s.paperStudio);
  if(s.terminology!==undefined)require('./terminology').validate(s.terminology);
  if(s.paper)paperPresets.validate(s.paper);

@@ -61,6 +61,7 @@ def exercise(page, base):
                     field = row.locator(f"[data-grill-text={key}]")
                     button = row.locator(f"[data-grill-copy={key}]")
                     text = field.input_value()
+                    assert all(k not in text for k in ("handoff", "讨论接续", "下一问"))
                     ordinal = "一二"[i]
                     if key == "prompt":
                         assert text.startswith(f"$grill-with-docs\n现在进行第{ordinal}次论文讨论")
@@ -68,6 +69,7 @@ def exercise(page, base):
                         assert f"同步第{ordinal}轮已确认" not in text
                     else:
                         assert text.startswith(f"同步第{ordinal}轮已确认") and line in text
+                        assert ("conclusionIds" if i else "confirmed") in text and "留在对话里" in text
                     page.evaluate("() => { window.copied = null; window.refuse = false; }")
                     button.click()
                     expect(button).to_have_text("已复制")

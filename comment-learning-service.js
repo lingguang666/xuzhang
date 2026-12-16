@@ -77,6 +77,11 @@ function present(store,name,input,result) {
     const node=nodes.find(n=>n.id===id);
     const studio=require('./paper-studio');
     result.paperPlan=studio.compose(s,node);
+    const links=require('./paper-conclusions').compose(s,id);
+    if(links.length){
+     result.paperPlan.argumentLinks=links;
+     if(links.some(x=>x.status!=='confirmed'))result.paperPlan.review='待复核的段落先核对依据，暂不据此成稿。';
+    }
     if(name==='read_chapter_workflow'){
       result.termCandidates=studio.candidates(s).slice(0,30);
       result.termHelp='核对本章候选、专业词及缩写。通过 read_writing_brief 读取术语及表达，由用户确认译名后再更新。';

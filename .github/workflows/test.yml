@@ -23,6 +23,8 @@ jobs:
           python -m playwright install --only-shell chromium
       - name: Verify the six templates and guide dialog
         run: python -X utf8 scripts/verify-unified-ui.py
+      - name: Verify navigation and conclusion links
+        run: python -X utf8 scripts/verify-workspace-pages.py
       - name: Verify paper cards and PDF recovery
         run: python -X utf8 scripts/verify-material-cards.py
       - name: Verify paper prompts and clean manuscript exports

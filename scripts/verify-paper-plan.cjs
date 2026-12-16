@@ -1,0 +1,126 @@
+'use strict';
+const assert=require('node:assert/strict');
+const plans=require('../paper-plan'),map=require('../thought-map'),studio=require('../paper-studio');
+const brief=require('../writing-brief'),presets=require('../paper-presets'),full=require('../full-manuscript');
+const fixture=(template='paper-research')=>require('../store').initialState({id:'demo',name:'plan-test',input:presets.template(template)});
+const root=d=>d.nodes.find(n=>n.kind==='whole');
+const chapter=(d,id)=>d.nodes.find(n=>n.kind==='chapter'&&n.workspace===id);
+const s=fixture(),node=s.blueprint.nodes[0],id=node.id;
+s.blueprint.goal='旧框架目标';
+s.paperOrganization={nodes:{[id]:{task:'旧章节安排'}},history:[]};
+const old=map.seed(s);
+for(const n of old.nodes)n.task='';
+const source=structuredClone(old);
+root(old).task='旧图目标';
+const from=chapter(old,id),to=chapter(old,s.blueprint.nodes[1].id);
+from.task='旧图任务';
+from.prerequisites='实验设置';
+old.edges.push({id:'e-1',from:from.id,to:to.id,label:'给出对照问题',issue:'核对分组',status:'open'});
+s.thoughtMap={document:old,source,proposals:[],history:[]};
+const choose=()=>plans.read(s).chapters.find(c=>c.id===id);
+assert.equal(plans.read(s).plan.objective,'旧框架目标');
+assert.equal(choose().task,'旧章节安排');
+const graphOnly=structuredClone(s);
+delete graphOnly.blueprint.goal;
+delete graphOnly.paperOrganization;
+assert.equal(plans.read(graphOnly).plan.objective,'旧图目标');
+assert.equal(plans.read(graphOnly).chapters.find(c=>c.id===id).task,'旧图任务');
+studio.patch(s,{objective:'正式目标',mapping:'引言对应结论',research:'仅第一轮',report:'仅材料汇报'});
+brief.save(s,id,{task:'正式章节任务',order:'手工顺序'},brief.base(s,id));
+const original=structuredClone(s),view=plans.read(s);
+assert.deepEqual(view.chapters.map(c=>c.id),full.entries(s).map(c=>c.nodeId));
+assert.equal(view.chapters[0].title,'摘要');
+assert.equal(view.plan.objective,'正式目标');
+assert.equal(view.plan.mapping,'引言对应结论');
+assert.deepEqual(view.conflicts.map(c=>c.legacy).sort(),['旧框架目标','旧图目标','旧章节安排','旧图任务'].sort());
+assert(view.conflicts.every(c=>c.nodeId?c.nodeId===id&&c.current==='正式章节任务':c.current==='正式目标'));
+assert.equal(root(map.read(s)).task,'正式目标');
+assert.equal(map.check(s,map.read(s)).filter(i=>i.type==='来源变化').length,0);
+assert.deepEqual(map.seed(s).nodes.filter(n=>n.kind==='chapter').map(n=>n.workspace),view.chapters.map(c=>c.id));
+assert.equal(chapter(map.seed(s),id).task,'正式章节任务');
+assert.equal(chapter(map.context(s,id),id).task,'正式章节任务');
+assert.equal(map.boundTask(s,from),'正式章节任务');
+assert.equal(map.boundTask(s,{kind:'chapter',workspace:''}),undefined);
+const input=studio.compose(s,node);
+assert.deepEqual(input.plan,view.plan);
+assert.equal(input.chapterTask,choose().task);
+assert(!/旧图|旧框架|旧章节|仅第一轮|仅材料汇报/.test(JSON.stringify(input)));
+view.chapters[0].brief.recognition='不可写穿';
+assert.deepEqual(s,original,'projection must be a pure read');
+
+// Graph-specific edits survive; bound tasks never write back into the plan.
+const wrong=map.read(s);
+root(wrong).task='旧图目标';
+assert.throws(()=>map.save(s,wrong,map.base(s),'覆盖'),/写作方案/);
+assert.throws(()=>map.propose(s,wrong,map.base(s),'覆盖','wrong'),/写作方案/);
+assert.deepEqual(s,original);
+const edited=map.read(s);
+chapter(edited,id).prerequisites='实验设置和重复次数';
+map.save(s,edited,map.base(s),'补充前提');
+assert.equal(chapter(s.thoughtMap.document,id).task,'旧图任务');
+assert.equal(root(s.thoughtMap.document).task,'旧图目标');
+assert.equal(chapter(map.read(s),id).prerequisites,'实验设置和重复次数');
+assert.deepEqual(plans.read(s).conflicts,view.conflicts);
+assert.equal(s.thoughtMap.history.length,1);
+const proposed=map.read(s);
+proposed.edges[0].status='resolved';
+map.propose(s,proposed,map.base(s),'核对分组','e-review');
+assert.equal(map.read(s).edges[0].status,'open');
+assert.equal(map.packet(s).proposals.length,1);
+map.decide(s,'e-review',true,map.base(s));
+assert.equal(map.read(s).edges[0].status,'resolved');
+assert.equal(s.thoughtMap.history.length,2);
+assert.equal(map.packet(s).proposals.length,0);
+assert.deepEqual(s.paperStudio,original.paperStudio);
+assert.deepEqual(s.paperWorkflow,original.paperWorkflow);
+
+// An older proposal may still change graph-only fields; no legacy goal can
+// silently re-enter the official plan even when a pending proposal is accepted.
+const legacyProposal=(name,edit)=>{
+ const before=structuredClone(s.thoughtMap.document),document=structuredClone(before);
+ edit(document);
+ s.thoughtMap.proposals.push({id:name,reason:'旧提案',status:'pending',before,document});
+};
+legacyProposal('proposal-old',d=>{root(d).task='未采纳的目标'});
+assert(!JSON.stringify(plans.read(s)).includes('未采纳的目标'));
+assert.throws(()=>map.decide(s,'proposal-old',true,map.base(s)),/写作方案/);
+map.decide(s,'proposal-old',false,map.base(s));
+legacyProposal('graph-only',d=>{chapter(d,id).output='补充图表'});
+map.decide(s,'graph-only',true,map.base(s));
+assert.equal(chapter(map.read(s),id).output,'补充图表');
+assert.equal(root(s.thoughtMap.document).task,'旧图目标');
+const stale=map.read(s);
+stale.edges[0].issue='需要讨论';
+map.propose(s,stale,map.base(s),'新问题','stale');
+const oldVersion=map.base(s);
+studio.patch(s,{objective:'更新后的目标'});
+assert.notEqual(map.base(s),oldVersion);
+assert.throws(()=>map.save(s,stale,oldVersion,'过期'),/已变化/);
+assert.throws(()=>map.decide(s,'stale',true,map.base(s)),/旧骨架/);
+map.decide(s,'stale',false,map.base(s));
+brief.save(s,id,{task:''},brief.base(s,id));
+studio.patch(s,{objective:''});
+assert.equal(choose().brief.order,'手工顺序');
+assert.equal(chapter(map.read(s),id).task,'');
+assert.equal(studio.compose(s,node).plan.objective,'');
+assert.equal(studio.compose(s,node).chapterTask,'');
+
+for(const template of ['paper-research','paper-methods','paper-review']){
+ const fresh=fixture(template);
+ studio.patch(fresh,{objective:'既定目标'});
+ const graph=map.read(fresh);
+ root(graph).output='图中特有内容';
+ map.save(fresh,graph,map.base(fresh),'图内修改');
+ assert.equal(root(fresh.thoughtMap.document).task,'');
+ studio.patch(fresh,{objective:'新目标'});
+ assert.equal(root(map.read(fresh)).task,'新目标');
+ assert.deepEqual(plans.read(fresh).conflicts,[]);
+}
+for(const template of ['writing-general','presentation','software-board']){
+ const other=fixture(template),free=map.read(other);
+ root(free).task='独立目标';
+ assert.equal(map.boundTask(other,root(free)),undefined);
+ map.save(other,free,map.base(other),'保持旧行为');
+ assert.equal(root(map.read(other)).task,'独立目标');
+}
+console.log('PASS shared paper plan, legacy comparison, pending reviews, graph history and composition');

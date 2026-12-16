@@ -60,13 +60,16 @@ const PaperStudio=(()=>{
    .map(x=>({...x,sections:[...x.sections]})).sort((a,b)=>Number(manual.has(b.term))-Number(manual.has(a.term))||b.count-a.count||b.term.length-a.term.length);
  }
  function compose(s,node){
-  const {research,report,translations,phrases=[],glossary=[],...plan}=data(s);
+  const {research,report,translations,phrases=[],glossary=[],...stored}=data(s);
+  const plans=server?require('./paper-plan'):PaperPlan;
+  const active=plans.applies(s)?plans.read(s):null;
+  const plan=active?.plan||stored,chapter=active?.chapters.find(c=>c.id===node?.id);
   const title=(node?.part||'')+' '+(node?.title||'');
   const relevant=r=>['全文','通用',''].includes(r.section)||title.includes(r.section)||(r.section==='引言'&&/绪论|introduction/i.test(title));
   const shared=server?require('./paper-expressions').library():[];
   const used=new Set();
   const expressions=[...phrases,...shared,...examples].filter(x=>relevant(x)&&!used.has(x.text)&&used.add(x.text)).slice(0,30);
-  return {plan,glossary,expressions,usage:'按本段任务选用表达。用现有证据填写，不合适可跳过。译名按语境核对。'};
+  return {plan,...(chapter?{chapterTask:chapter.task}:{}),glossary,expressions,usage:'按本段任务选用表达。用现有证据填写，不合适可跳过。译名按语境核对。'};
  }
  return {labels,examples,data,patch,validate,candidates,compose};
 })();

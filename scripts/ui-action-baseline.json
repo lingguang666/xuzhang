@@ -21,18 +21,18 @@
       "comment": 1, "docx-open": 1, "mark-lesson": 1, "pw-batch-single": 1, "pw-batch-toggle": 3, "wl-navigation": 1
     },
     "note": {"pw-note": 1},
-    "paperHome": {"BUTTON": 1, "SELECT": 1, "SUMMARY": 7, "TEXTAREA": 1},
+    "paperHome": {"SELECT": 1, "SUMMARY": 7, "TEXTAREA": 1},
     "draft": {"BUTTON": 1, "SELECT": 1, "SUMMARY": 4, "TEXTAREA": 1},
     "checks": {"cq-save": 1, "pw-note": 13, "pw-save-reading": 1, "INPUT": 13},
     "desktopHandles": {"BUTTON/拖动调宽，方向键微调": 2},
     "plan": {
       "ad-add": 1, "ad-discard": 1, "ad-export": 1, "ad-save": 1, "ad-sync": 1, "ad-undo": 1,
-      "wl-legacy-plan": 1, "wl-save-brief": 2, "BUTTON": 5, "SELECT": 14, "SUMMARY": 15, "TEXTAREA": 38
+      "wl-legacy-plan": 1, "wl-save-brief": 2, "BUTTON": 4, "SELECT": 14, "SUMMARY": 15, "TEXTAREA": 39
     },
-    "content": {"fm-edit": 1, "BUTTON": 3, "SELECT": 15, "SUMMARY": 8, "TEXTAREA": 15},
+    "content": {"fm-edit": 1, "BUTTON": 2, "SELECT": 15, "SUMMARY": 8, "TEXTAREA": 15},
     "preview": {
       "annotate": 1, "fm-edit-title": 1, "fm-edit": 2, "pw-focus": 1, "pw-view": 2,
-      "BUTTON": 3, "SELECT": 14, "SUMMARY": 8, "TEXTAREA": 14
+      "BUTTON": 2, "SELECT": 14, "SUMMARY": 8, "TEXTAREA": 14
     },
     "assets": {
       "asset-index-list": 1, "mat-new": 1, "mat-refresh": 1,
@@ -40,11 +40,11 @@
     },
     "general": {
       "docx-open": 1, "fm-export-word": 1, "pw-batch-toggle": 2, "wl-navigation": 1,
-      "BUTTON": 1, "SELECT": 1, "SUMMARY": 4
+      "SELECT": 1, "SUMMARY": 4
     },
     "slides": {
       "ps-export": 2, "pw-batch-toggle": 2, "wl-navigation": 1,
-      "BUTTON": 1, "SELECT": 1, "SUMMARY": 5
+      "SELECT": 1, "SUMMARY": 5
     },
     "software": {
       "nav/history": 1, "design-edit": 1, "design-view": 3, "software-settings": 1, "SUMMARY": 1
