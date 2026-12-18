@@ -79,7 +79,22 @@ class Writer:
     if x[0]=='tr':rows.append(x)
     else:
      for y in x[2]:visit(y)
-   visit(n);cols=max([sum(isinstance(c,list) and c[0] in ('td','th') for c in r[2]) for r in rows] or [1]);cellwidth=9026//max(1,cols);return '<w:tbl><w:tblPr><w:tblW w:w="0" w:type="auto"/><w:tblBorders>'+''.join('<w:%s w:val="single" w:sz="4" w:color="D9D9D9"/>'%x for x in ['top','left','bottom','right','insideH','insideV'])+'</w:tblBorders></w:tblPr><w:tblGrid>'+('<w:gridCol w:w="%d"/>'%cellwidth)*cols+'</w:tblGrid>'+''.join('<w:tr>'+('<w:trPr><w:tblHeader/></w:trPr>' if any(isinstance(c,list) and c[0]=='th' for c in r[2]) else '')+''.join(('<w:tc><w:tcPr><w:tcW w:w="%d" w:type="dxa"/></w:tcPr>'%cellwidth)+self.paragraph(c)+'</w:tc>' for c in r[2] if isinstance(c,list) and c[0] in ('td','th'))+'</w:tr>' for r in rows)+'</w:tbl><w:p/>'
+   visit(n)
+   cols=max([sum(isinstance(c,list) and c[0] in ('td','th') for c in r[2]) for r in rows] or [1])
+   cellwidth=9026//max(1,cols)
+   cases=attrs.get('data-case-table')=='true'
+   if cases:
+    edges='<w:top w:val="single" w:sz="12" w:color="000000"/><w:bottom w:val="single" w:sz="12" w:color="000000"/>'
+   else:
+    edges=''.join('<w:%s w:val="single" w:sz="4" w:color="D9D9D9"/>'%x for x in ['top','left','bottom','right','insideH','insideV'])
+   def cell(c):
+    line='<w:tcBorders><w:bottom w:val="single" w:sz="6" w:color="000000"/></w:tcBorders>' if cases and c[0]=='th' else ''
+    return ('<w:tc><w:tcPr><w:tcW w:w="%d" w:type="dxa"/>'%cellwidth)+line+'</w:tcPr>'+self.paragraph(c)+'</w:tc>'
+   def row(r):
+    cells=[c for c in r[2] if isinstance(c,list) and c[0] in ('td','th')]
+    header='<w:trPr><w:tblHeader/></w:trPr>' if any(c[0]=='th' for c in cells) else ''
+    return '<w:tr>'+header+''.join(cell(c) for c in cells)+'</w:tr>'
+   return '<w:tbl><w:tblPr><w:tblW w:w="0" w:type="auto"/><w:tblBorders>'+edges+'</w:tblBorders></w:tblPr><w:tblGrid>'+('<w:gridCol w:w="%d"/>'%cellwidth)*cols+'</w:tblGrid>'+''.join(row(r) for r in rows)+'</w:tbl><w:p/>'
   if tag in ('p','li','pre','h1','h2','h3','h4','h5','h6'):
    # Images are independent Word paragraphs, never dropped with preview controls.
    images=[]

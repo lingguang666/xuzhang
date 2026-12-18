@@ -1,5 +1,6 @@
 'use strict';
 const fs = require('node:fs');
+const path = require('node:path');
 const crypto = require('node:crypto');
 const Full = require('./full-manuscript');
 const Anchors = require('./final-review-findings');
@@ -38,9 +39,12 @@ function read(snapshot, request) {
  const limit = request.limit ?? 12;
  let data;
  if(request.view==='sentences'){
+  const local=nodeId=>!!state.paperWorkflow?.nodes?.[nodeId]?.localDeliveries?.length;
   const all=Scanner.sentences(rows,state).filter(x=>(!request.nodeId||x.nodeId===request.nodeId)&&(request.sectionId===undefined||request.sectionId===x.sectionId));
   const next=Math.min(all.length,offset+limit);
   data={total:all.length,offset,complete:next>=all.length,nextOffset:next<all.length?next:null,items:all.slice(offset,next),
+   ...(template.family==='paper'&&offset===0?{crossChapter:require('./paper-conclusions').audit(state)
+    .filter(x=>!local(x.nodeId)&&!local(x.other)&&(!request.nodeId||x.nodeId===request.nodeId||x.other===request.nodeId)).slice(0,12)}:{}),
    instruction:'逐句判断作用、位置、必要性。段落设计按正文顺序提示，先核对对应关系。检查段落终点、重复、作者顾虑和多余防御，保留改变结论的必要条件及推动论证的转折。未命中提示也须审阅。只报告问题，按原句定位并给出修改建议。'};
  }else if(request.view==='terms'||request.view==='termSuggestions'){
   const book=Terms.glossary(state);
@@ -78,7 +82,24 @@ function read(snapshot, request) {
    complete:next >= findings.length,nextOffset:next < findings.length ? next : null,
    items:findings.slice(offset,next).map(({id,kind,nodeId,sectionId,field,start,end,quote,message})=>({id,kind,nodeId,sectionId,...(field?{field}:{}),start,end,quote:quote.slice(0,240),...(quote.length>240?{quoteTruncated:true}:{}),message}))};
  }
- if (request.includeSkill) data.skill = skill;
+ if (request.includeSkill) {
+  data.skill = skill;
+  // Shared by every paper preset, including projects with a locally upgraded skill.
+  if (template.family==='paper') {
+   data.reviewChecklist = fs.readFileSync(
+    path.join(__dirname,'skills','manuscript-final-review','references','合稿验收清单.md'),'utf8');
+   const reports=new Map();
+   for(const row of rows){
+    if(request.nodeId&&row.nodeId!==request.nodeId)continue;
+    const receipt=state.paperWorkflow.nodes[row.nodeId].localDeliveries?.find(x=>x.sectionId===row.sectionId);
+    if(!receipt)continue;
+    const key=receipt.analysis.version+' '+receipt.writing.version;
+    if(!reports.has(key))reports.set(key,{analysis:receipt.analysis.version,writing:receipt.writing.version,sections:[]});
+    reports.get(key).sections.push({nodeId:row.nodeId,sectionId:row.sectionId});
+   }
+   if(reports.size)data.localReports=Array.from(reports.values());
+  }
+ }
  const readVersion = digest([version,request.projectId,request.nodeId,request.sectionId,offset,data]);
  if (readVersion === request.knownVersion) return {...common,readVersion,unchanged:true};
  return {...common,...data,readVersion};

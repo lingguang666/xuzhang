@@ -24,7 +24,7 @@ function fieldText(s,c,loc){
 function guard(s,source,a){const cs=new Map(collect(s,source).map(c=>[c.id,c]));for(const id of [...(a.commentIds||[]),...(a.commentRefs||[]).map(r=>r.id)])if(!cs.has(id))throw Error('关联批注已失效，请重新读取当前批注');for(const r of a.commentRefs||[])if(version(cs.get(r.id))!==r.version)throw Error('关联批注已有更新，请重新读取后修改');}
 function stamp(before,after,sourceBefore,sourceAfter,revision){if(before)require("./comment-anchors").track(before,after,sourceBefore,sourceAfter);const prior=new Map(collect(before||{},sourceBefore).map(c=>[c.id,c])),metadata={};for(const c of collect(after,sourceAfter))metadata[c.id]=prior.has(c.id)&&version(prior.get(c.id))===version(c)?before?.commentUpdates?.[c.id]||{revision:0,at:c.date||''}:{revision,at:new Date().toISOString()};after.commentUpdates=metadata;}
 function scope(c,s,a){return (!a.nodeId||c.workflowNode===a.nodeId||s.blueprint?.nodes.find(n=>n.id===a.nodeId)?.comments?.includes(c.id))&&(!a.status||c.status===a.status)&&(a.scope==='all'||(a.scope==='review'?c.workflowStage==='review':c.workflowStage!=='review'));}
-function summary(c,s){return {id:c.id,version:version(c),author:c.author||'',...(c.authorRole?{authorRole:c.authorRole,issueKey:c.issueKey}:{}),stage:c.workflowStage||'source',nodeId:c.workflowNode||null,status:c.status,updatedAt:s.commentUpdates?.[c.id]?.at||c.date||null,summary:(c.text||'').slice(0,120),textChars:(c.text||'').length,quoteChars:(c.quote||'').length,replies:(c.replies||[]).length};}
+function summary(c,s){return {id:c.id,version:version(c),...(['analysis','writing','integration'].includes(c.reviewHint)?{reviewHint:c.reviewHint}:{}),author:c.author||'',...(c.authorRole?{authorRole:c.authorRole,issueKey:c.issueKey}:{}),stage:c.workflowStage||'source',nodeId:c.workflowNode||null,status:c.status,updatedAt:s.commentUpdates?.[c.id]?.at||c.date||null,summary:(c.text||'').slice(0,120),textChars:(c.text||'').length,quoteChars:(c.quote||'').length,replies:(c.replies||[]).length};}
 function createReader(store){
  const snapshots=new Map(),source=s=>require('./relations').sourceFor(store,s);
  function list(a){
@@ -50,7 +50,7 @@ function createReader(store){
   const r=store.get(a.projectId);if(!r)throw Error('项目不存在');const s=r.state,src=source(s),all=new Map(collect(s,src).map(c=>[c.id,c])),paragraphs=require('./draft-edit').currentParagraphs(src,s),contexts=new Map();
   let manuscriptHosts;
   const items=a.ids.map(id=>{const c=all.get(id);if(!c)throw Error('请求的批注已不可用，请重新读取当前目录');const v=version(c);let readVersion;const localContexts=new Map();
-   const out={...summary(c,s),readVersion,text:c.text||'',quote:c.quote||'',...(c.aiTarget?{aiTarget:c.aiTarget,problem:c.problem,solution:c.solution}:{}),anchorNeedsReview:!!c.anchorNeedsReview,segments:(c.segments||[]).map((seg,i)=>{
+   const out={...summary(c,s),readVersion,text:c.text||'',quote:c.quote||'',...(c.aiTarget?{aiTarget:c.aiTarget,problem:c.problem,solution:c.solution,basis:c.basis,alternative:c.alternative,question:c.question}:{}),anchorNeedsReview:!!c.anchorNeedsReview,segments:(c.segments||[]).map((seg,i)=>{
     const p=paragraphs.find(p=>p.id===seg.block),trace=p&&anchors.paragraphTrace(c,i,p.text);
     return trace?{...seg,start:trace.start,end:trace.end,change:trace.change,...(trace.approximate?{approximate:true}:{})}:seg;
    }),target:c.workflowTarget?{location:c.workflowTarget.location,key:c.workflowTarget.key,label:c.workflowTarget.label,sectionId:c.workflowTarget.sectionId||'',start:c.workflowTarget.start,end:c.workflowTarget.end,offsetBasis:'saved-text'}:undefined};

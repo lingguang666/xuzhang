@@ -69,7 +69,8 @@ const PaperStudio=(()=>{
   const shared=server?require('./paper-expressions').library():[];
   const used=new Set();
   const expressions=[...phrases,...shared,...examples].filter(x=>relevant(x)&&!used.has(x.text)&&used.add(x.text)).slice(0,30);
-  return {plan,...(chapter?{chapterTask:chapter.task}:{}),glossary,expressions,usage:'按本段任务选用表达。用现有证据填写，不合适可跳过。译名按语境核对。'};
+  const design=active&&s.paperDesign?(server?require('./paper-design'):PaperDesign).compose(s,node?.id):{};
+  return {plan,...design,...(chapter?{chapterTask:chapter.task}:{}),glossary,expressions,usage:'按本段任务选用表达。用现有证据填写，不合适可跳过。译名按语境核对。'};
  }
  return {labels,examples,data,patch,validate,candidates,compose};
 })();

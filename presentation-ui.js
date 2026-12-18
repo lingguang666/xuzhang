@@ -33,10 +33,9 @@ function psReview(){
 function psFrame(p){return `<div class="ps-slide ps-${p.layout}"><h2 ${psAnchor(p,'title')}>${psMarked(p,'title')}</h2><div class="ps-screen"><div class="ps-words" ${psAnchor(p,'screen')}>${psMarked(p,'screen')}</div><div class="ps-images">${p.assetIds.map(a=>`<img src="${psImage(a)}" alt="本页关联图片">`).join('')}</div></div>${p.claim||pwRevision('',p.nodeId,Presentation.section(p.id,'claim'),true)?.deletions?.length||allComments().some(c=>pwRole(c)==='mine'&&c.workflowNode===p.nodeId&&c.quote&&!c.deleted&&c.status!=='deleted'&&(c.workflowTarget?.sectionId===Presentation.section(p.id,'claim')||(c.workflowTarget?.location?.slideId===p.id&&c.workflowTarget.location.field==='claim')))?`<strong class="ps-claim" ${psAnchor(p,'claim')}>${psMarked(p,'claim')}</strong>`:''}</div>`}
 
 function presentationMount(){
- const modeActions=$('.main>header .actions');if(modeActions&&!softwareProject()&&!modeActions.querySelector('[data-action="ps-mode"]'))modeActions.insertAdjacentHTML('afterbegin',btn(Presentation.active(state)?'PPT 模板 · 切回文稿':'切换为 PPT 模板','ps-mode'));
- const enabled=Presentation.active(state),modeButton=modeActions?.querySelector('[data-action="ps-mode"]');if(modeButton)modeButton.textContent=enabled?'PPT 模板 · 切回文稿':'切换为 PPT 模板';document.querySelectorAll('[data-action="ps-export"]').forEach(b=>b.hidden=!enabled);document.querySelectorAll('[data-action="fm-export-word"]').forEach(b=>b.hidden=enabled);
- document.body.classList.toggle('presentation-project',Presentation.active(state));if(!Presentation.active(state))return;
- document.querySelectorAll('[data-action="fm-export-word"]').forEach(b=>b.hidden=true);
+ const enabled=Presentation.active(state);
+ document.querySelectorAll('.main>header [data-action="ps-export"]').forEach(b=>b.hidden=!enabled);
+ document.body.classList.toggle('presentation-project',enabled);if(!enabled)return;
  const actions=$('.main>header .actions');if(actions&&!actions.querySelector('[data-action="ps-export"]'))actions.insertAdjacentHTML('afterbegin',btn('生成 PPT','ps-export','data-format="pptx"')+btn('导出讲解稿','ps-export','data-format="docx"'));
  const names={plan:'汇报方案',content:'页面与讲稿'};document.querySelectorAll('[data-action="wl-tab"]').forEach(b=>{if(names[b.dataset.tab])b.textContent=names[b.dataset.tab]});
  const overview=document.querySelector('[data-action="wh-preview"]');if(overview)overview.textContent='汇报总览';

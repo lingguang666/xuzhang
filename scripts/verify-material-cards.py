@@ -64,8 +64,17 @@ def seed(temp, env):
 
     # Keep the source PDF outside of the project until the browser supplies it.
     payload = BytesIO()
-    combined.save(payload, format="PDF", title="Sample reference")
-    return payload.getvalue()
+    import pymupdf
+    combined.save(payload, format="PNG")
+    with pymupdf.open() as doc:
+        front = doc.new_page()
+        front.insert_text((50, 75), "Declaration of originality")
+        front.insert_image((50, 170, 290, 250), stream=payload.getvalue())
+        page = doc.new_page()
+        page.insert_text((50, 75), "1. Introduction")
+        page.insert_image((50, 170, 290, 250), stream=payload.getvalue())
+        page.insert_text((50, 270), "Fig. 1. Sample reference")
+        return doc.tobytes()
 
 
 def run_checks(page, base, pdf, temp):
@@ -182,6 +191,9 @@ def run_checks(page, base, pdf, temp):
     expect(ready).to_have_count(1)
     expect(missing).to_have_count(0)
     ready.click()
+    expect(modal.locator("[data-doc-gallery] img")).to_have_count(1)
+    expect(modal.locator("[data-doc-gallery] [data-doc-origin]")).to_contain_text("第 2 页")
+    expect(modal.locator("[data-doc-gallery] [data-doc-origin]")).to_have_count(1)
     link = modal.locator('a[href*="reference-pdf"]').first
     expect(link).to_be_visible()
     mobile_fit()

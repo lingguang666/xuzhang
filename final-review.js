@@ -188,7 +188,9 @@ const FinalReview = (() => {
     for(const row of rows){
       if(!plans.has(row.nodeId)){
         const node=state.blueprint?.nodes?.find(n=>n.id===row.nodeId);
-        plans.set(row.nodeId,node&&brief?brief.paragraphs(brief.read(state,row.nodeId)):[]);
+        // The local report owns paragraph ordering once this chapter uses local delivery.
+        const local=state.paperWorkflow?.nodes?.[row.nodeId]?.localDeliveries?.length;
+        plans.set(row.nodeId,!local&&node&&brief?brief.paragraphs(brief.read(state,row.nodeId)):[]);
       }
       const blocks=lines(row.text).filter(l=>!/^\s*(?:图|表|Fig\.?|Table)\s*\d+[.：:\s]/i.test(l.text));
       for(const line of blocks){
@@ -217,9 +219,20 @@ const FinalReview = (() => {
         }
       }
     }
-    const seenFigures=new Set();
+    const seenFigures=new Set(),priorStatements=new Map();
+    const checkAcross=!!state.blueprint?.nodes&&(typeof module!=='undefined'&&module.exports?require('./paper-presets').workspaceFamily(state)==='paper':typeof PaperPresets!=='undefined'&&PaperPresets.workspaceFamily(state)==='paper');
     for(let i=0;i<out.length;i++){
       const cur=out[i];
+      if(checkAcross){
+        const key=cur.quote.normalize('NFKC').replace(/[\s，。！？、,.!?]/gu,'');
+        const old=priorStatements.get(key);
+        if(!cur.code&&old&&old.nodeId!==cur.nodeId&&!['共用对照','补充比较','归纳'].includes(cur.plan?.useRole)){
+          const n=state.blueprint.nodes.find(x=>x.id===old.nodeId);
+          cur.code='repeat';
+          cur.message='与'+(n?.part||n?.title||old.nodeId)+'第'+old.paragraph+'段有相同表述。复用对照时保留必要基线，若无新问题或新认识请合并。';
+        }
+        if(key.length>=16&&!old)priorStatements.set(key,cur);
+      }
       const first=cur.quote.match(/^(?:由|从)图\s*(\d+)(?!\d)(?:[（(][a-zA-Z、,，\s]+[）)])?[^。；，]{0,22}(?:可知|可见|可以看出|表明)/);
       if(!cur.code&&first&&!seenFigures.has(first[1])){
         cur.code='figureIntro';cur.message='首次提及该图就给出判断。核对前文是否已说明图中比较对象与观察指标。';

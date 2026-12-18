@@ -11,7 +11,69 @@ const pwRoleNames={mine:'我的批注',mentor:'导师批注',ai:'AI 批注'};
 function pwRoles(){return PaperPresets.commentRoles(state)}
 function pwVisibleRoles(){return pwRoles().filter(role=>pw[role])}
 function pwRole(c){return PaperPresets.commentRole(state,c,pw.authors)}
-function pwAiDetail(c){return `<section><strong>AI 批注</strong><blockquote>${esc(c.quote)}</blockquote><p><b>问题</b><br>${esc(c.problem)}</p><p><b>建议</b><br>${esc(c.solution)}</p></section>`}
+// A routing hint belongs to the author's note. It never dispatches work.
+const reviewHints=[
+ ['analysis','一轮·分析'],['writing','二轮·写法'],['integration','合稿·衔接']
+];
+function reviewHintControls(hint='',id=''){
+ if(TemplateFeatures.family(state)!=='paper')return '';
+ return `<div class="review-hints" data-hint-thread="${esc(id)}" data-hint-project="${esc(currentId())}" role="group" aria-label="建议返工环节">
+  <small>返工标记 · 可选　Alt + 1 / 2 / 3</small>
+  ${reviewHints.map(([key,label],i)=>`<button type="button" data-review-hint="${key}" aria-pressed="${hint===key}" aria-keyshortcuts="Alt+${i+1}" title="${label} · Alt+${i+1} · 再次选择可取消">${label}</button>`).join('')}
+ </div>`;
+}
+function reviewHintValue(form){
+ const selected=form.querySelector('[data-review-hint][aria-pressed="true"]');
+ return selected?{reviewHint:selected.dataset.reviewHint}:{};
+}
+function reviewHintBadge(c){
+ const entry=reviewHints.find(([key])=>key===c.reviewHint);
+ return entry&&TemplateFeatures.family(state)==='paper'?`<b class="review-hint-badge">${entry[1]}</b>`:'';
+}
+function applyReviewHint(group,key){
+ if(!group?.isConnected||group.dataset.hintProject!==currentId()||TemplateFeatures.family(state)!=='paper')return;
+ const id=group.dataset.hintThread,current=reviewHintValue(group).reviewHint;
+ const next=current===key?null:key;
+ if(id){
+  if(selected!==id||!allComments().some(c=>c.id===id))return;
+  // Keep an explicit null override when the original comment was born marked.
+  state.overrides[id]={...state.overrides[id],reviewHint:next};
+  save((next?'设置':'取消')+'返工标记 '+id);
+ }else if(group.closest('#pw-reader-note-form')&&pwReaderNote){
+  pwReaderNote.reviewHint=next;
+ }
+ for(const button of group.querySelectorAll('[data-review-hint]')){
+  button.setAttribute('aria-pressed',String(button.dataset.reviewHint===next));
+ }
+}
+document.addEventListener('click',e=>{
+ const b=e.target.closest('[data-review-hint]');
+ if(b?.dataset.reviewHint)applyReviewHint(b.closest('.review-hints'),b.dataset.reviewHint);
+});
+document.addEventListener('keydown',e=>{
+ if(e.defaultPrevented||e.repeat||e.isComposing||!e.altKey||e.ctrlKey||e.shiftKey||e.metaKey||!['1','2','3'].includes(e.key))return;
+ if(!e.target.matches?.('textarea:is(#reply,#pw-reader-note-text,#pw-note-text,#comment-input)'))return;
+ const form=e.target.form;
+ const group=form?.id==='reply-form'?form.previousElementSibling:form?.querySelector('.review-hints');
+ if(!group?.classList.contains('review-hints'))return;
+ e.preventDefault();
+ applyReviewHint(group,reviewHints[Number(e.key)-1][0]);
+});
+function commentThread(c){
+ const ai=c.authorRole==='ai';
+ return (c.replies||[]).map(r=>{
+  const text=r.text||r.body||'',name=r.author||r.actor||(text.startsWith('Codex：')?'Codex':'本页追加');
+  return `<div class="reply"><small>${esc(name)} · ${esc(r.time||'')}</small><div style="white-space:pre-wrap">${esc(name==='Codex'?text.replace(/^Codex：/,''):text)}</div></div>`;
+ }).join('')+(!c.workflowStage||c.workflowStage==='manuscript'?reviewHintControls(c.reviewHint,c.id):'')+`<form id="reply-form" data-thread="${esc(c.id)}"><label for="reply">${ai?'回复 AI':'继续记录'}</label>
+ <textarea id="reply" required placeholder="${ai?'告诉 AI 你的判断，或继续追问':'补充意见或记录处理说明'}"></textarea><button type="submit">${ai?'保存回复':'保存补充'}</button></form>`;
+}
+function pwAiDetail(c){
+ const note=(label,value)=>value?`<p><b>${label}</b><br>${esc(value)}</p>`:'';
+ return `<section class="panelbody"><strong>AI 批注</strong>${c.anchorNeedsReview?'<p class="frame-warning">原文已变化，请重新定位</p>':''}
+ <blockquote>${esc(c.quote)}</blockquote>${note('问题',c.problem)}${note('建议',c.solution)}
+ ${c.basis||c.alternative?`<details><summary>依据与备选方案</summary>${note('依据',c.basis)}${note('备选',c.alternative)}</details>`:''}
+ ${note('待你判断',c.question)}${commentThread(c)}</section>`;
+}
 function pwRoleButtons(){return pwRoles().map(role=>btn(pwRoleNames[role],'pw-toggle',`data-pw-toggle="${role}" aria-pressed="${!!pw[role]}"`)).join('')}
 function pwLeft(){
  const host=$('#pw-left');if(!host)return;
@@ -31,7 +93,25 @@ function pwLeft(){
  host.querySelector('#pw-manuscript').innerHTML=`<p>承接论证，安排段落、图表与检查。发现缺项可以补充，不必重建已有内容。</p><section class="pw-rules"><h3>本项目规则</h3>${state.knowledge.filter(k=>k.kind==='写作原则'&&k.lifecycle!=='superseded').map(k=>`<section class="pw-rule"><strong>${esc(k.title)}</strong><p>${esc(k.body===k.title?'':k.body)}</p><small>来源：${esc(k.source||'项目记录')}</small>${btn('编辑','edit-knowledge',`data-id="${esc(k.id)}"`)}</section>`).join('')||'<p>尚未记录项目规范。</p>'}${btn('新增规范','pw-new-rule')}${btn('论文设置','nav','data-page="paper"')}<h3>模板通用规则</h3><p class="muted">所有论文模板共用；按实际任务检查。</p>${PaperPresets.manuscriptRules.map(r=>`<section class="pw-rule"><strong>${esc(r.title)}</strong><p>${esc(r.body)}</p><small>检查：${esc(r.check)}</small></section>`).join('')}<h4>写作基础规范</h4><ul>${PaperPresets.rules.map(r=>`<li>${esc(r)}</li>`).join('')}</ul></section><div class="pw-handoff"><strong>${d.handoff?(changed?'论证已有变化，快照待同步':'已保存论证快照'):'尚未记录论证快照'}</strong>${d.handoff?`<details><summary>查看论证快照</summary>${Object.entries(d.handoff.snapshot).filter(([k])=>['question','claim','evidence','logic','expression'].includes(k)).map(([k,v])=>`<p><b>${esc(bpFields.find(f=>f[0]===k)?.[1]||k)}</b><br>${esc(v||'待补充')}</p>`).join('')}</details>`:''}${btn('同步本节论证快照','pw-sync-handoff')}</div><form id="pw-plan-form">${[['plan','成稿安排','读者问题 → 本段结论 → 必要证据 → 图文分工'],['gaps','待补内容','缺少什么、影响哪里、从哪里补充'],['checks','成稿检查','条目、通过/未通过/待事实核对、检查依据']].map(([k,label,ph])=>`<label for="pw-${k}">${label}</label><textarea id="pw-${k}" placeholder="${ph}">${esc(d[k]||'')}</textarea>`).join('')}<button type="submit">保存成稿安排</button></form><p class="muted">成稿技能：argument-to-manuscript。与论证打磨并列使用；快照用于对照，检查不替代作者验收。</p>`;
  host.querySelectorAll('details[data-pw-stage]').forEach(el=>el.addEventListener('toggle',()=>{pw[el.dataset.pwStage+'Open']=el.open;pwSave()}));
 }
-function pwApply(){const grid=$('.pw-grid');if(!grid)return;const budget=Math.max(300,grid.clientWidth-400),sum=(pw.leftOpen?pw.left:0)+(pwVisibleRoles().length?pw.right:0),scale=innerWidth>900?Math.min(1,budget/Math.max(1,sum)):1;grid.style.setProperty('--pw-left',Math.round(pw.left*scale)+'px');grid.style.setProperty('--pw-right',Math.round(pw.right*scale)+'px');grid.classList.toggle('pw-no-left',!pw.leftOpen);grid.classList.toggle('pw-no-right',!pwVisibleRoles().length);for(const k of ['leftOpen',...pwRoles(),'readingOpen']){const b=document.querySelector(`[data-pw-toggle="${k}"]`);if(b)b.setAttribute('aria-pressed',String(pw[k]))}}
+function pwApply(){
+ const grid=$('.pw-grid');if(!grid)return;
+ // Keep the review column stable so collapsing the directory gives its width to the manuscript.
+ const budget=Math.max(300,grid.clientWidth-400),rightOpen=!!pwVisibleRoles().length;
+ const sum=(pw.leftOpen||fmActive()?pw.left:0)+(rightOpen?pw.right:0);
+ const scale=innerWidth>900?Math.min(1,budget/Math.max(1,sum)):1;
+ grid.style.setProperty('--pw-left',Math.round(pw.left*scale)+'px');
+ grid.style.setProperty('--pw-right',Math.round(pw.right*scale)+'px');
+ grid.classList.toggle('pw-no-left',!pw.leftOpen);
+ grid.classList.toggle('pw-no-right',!rightOpen);
+ const directory=document.querySelector('[data-pw-toggle="leftOpen"]');
+ if(directory){
+  directory.setAttribute('aria-expanded',String(pw.leftOpen));
+  directory.textContent=pw.leftOpen?'收起目录':'展开目录';
+ }
+ for(const k of [...pwRoles(),'readingOpen']){
+  document.querySelector(`[data-pw-toggle="${k}"]`)?.setAttribute('aria-pressed',String(pw[k]));
+ }
+}
 function pwPreparePage(){
  if(softwareProject()){document.body.classList.remove('paper-workspace');return;}
  if(page==='blueprint')page='review';
@@ -46,8 +126,7 @@ function pwMountPage(){
  const handle=side=>{const b=document.createElement('button');b.className='pw-resizer pw-resizer-'+side;b.dataset.pwResize=side;b.setAttribute('aria-label',side==='left'?'调整思路栏宽度':'调整批注栏宽度');b.setAttribute('role','separator');b.setAttribute('aria-orientation','vertical');b.title='拖动调宽，方向键微调';return b};
  left.after(handle('left'));$('#sidepanel').before(handle('right'));
  const h=$('.pagehead h1');if(h)h.textContent='论文工作区';
- const toggle=(k,label)=>btn(label,'pw-toggle',`data-pw-toggle="${k}" aria-pressed="${pw[k]}"`);
- const controls=document.createElement('div');controls.className='pw-controls';controls.innerHTML=`<div class="pw-control-left">${btn('论证打磨','pw-view','data-view="argument"')}${btn('成稿编排','pw-view','data-view="manuscript"')}${toggle('leftOpen','左栏')}</div><div class="pw-control-center"><strong>论文正文</strong>${btn('专注阅读','pw-focus')}</div><div class="pw-control-right">${pwRoleButtons()}${PaperPresets.hasMentorComments(state)?btn('作者归属','pw-authors'):''}</div>`;$('.toolbar').before(controls);
+ const controls=document.createElement('div');controls.className='pw-controls';controls.innerHTML=`<div class="pw-control-left">${btn('论证打磨','pw-view','data-view="argument"')}${btn('成稿编排','pw-view','data-view="manuscript"')}</div><div class="pw-control-center"><strong>论文正文</strong>${btn('专注阅读','pw-focus')}</div><div class="pw-control-right">${pwRoleButtons()}${PaperPresets.hasMentorComments(state)?btn('作者归属','pw-authors'):''}</div>`;$('.toolbar').before(controls);
  pwLeft();pwApply();panel();const hint=document.querySelector('#pw-left #bp-draft-state');if(hint&&!state.blueprint.drafts[bpNode()?.id])hint.textContent='思路与正文分别保存';
 };
 const pwOriginalShell=shell;
@@ -63,14 +142,14 @@ layoutComments=function(){
  if(composer)pw.mine=true;
  rail.innerHTML=pwVisibleRoles().map(role=>{
  const cs=allComments().filter(c=>pwRole(c)===role),batch=pwBatchState();
- return `<section class="pw-comment-column" aria-label="${pwRoleNames[role]}"><h3>${pwRoleNames[role]} <small>${cs.length}</small></h3>${`<details class="pw-batch-tools" data-batch-role="${role}" ${pw.batchToolsOpen?.[role]?'open':''}><summary>${pwRoleNames[role]} ${cs.length}</summary><div class="pw-batch-actions">${btn(batch.active?'退出多选':'多选删除','pw-batch-toggle')}${batch.active?`${btn('全选本栏','pw-batch-all',`data-role="${role}"`)}${btn('清空','pw-batch-clear')}${btn('删除所选（'+batch.ids.size+'）','pw-batch-delete',batch.ids.size?'':'disabled')}`:''}</div></details>`}${composer&&role==='mine'?`<div data-rail="draft">${detail}</div>`:''}${cs.map(c=>`<div class="pw-comment ${c.id===selected?'is-selected':''}" data-rail="${esc(c.id)}">${TemplateFeatures.family(state)==='paper'?btn(c.learningMarked?'★ 已记录':'记录一下','mark-lesson',`data-id="${esc(c.id)}" aria-pressed="${!!c.learningMarked}"`):''}<button type="button" class="pw-quick-delete" data-action="pw-batch-single" data-id="${esc(c.id)}" aria-label="删除此条批注">删除</button>${batch.active?`<label class="pw-batch-check"><input type="checkbox" data-pw-batch-id="${esc(c.id)}" aria-label="选择批注 ${esc(c.id)}" ${batch.ids.has(c.id)?'checked':''}>选择</label>`:''}${!composer&&c.id===selected?detail:`<button class="rail-open" data-action="comment" data-id="${esc(c.id)}"><small>${esc(c.author||'未署名')}${role==='ai'?' 批注':' · '+statusName(c.status)}</small><strong>${esc(c.text)}</strong><span>${esc(c.quote?.slice(0,100)||'未提供原文选区')}</span></button>`}</div>`).join('')||(composer&&role==='mine'?'':'<p class="empty">暂无此类批注</p>')}</section>`;
+ return `<section class="pw-comment-column" aria-label="${pwRoleNames[role]}"><h3>${pwRoleNames[role]} <small>${cs.length}</small></h3>${`<details class="pw-batch-tools" data-batch-role="${role}" ${pw.batchToolsOpen?.[role]?'open':''}><summary>${pwRoleNames[role]} ${cs.length}</summary><div class="pw-batch-actions">${btn(batch.active?'退出多选':'多选删除','pw-batch-toggle')}${batch.active?`${btn('全选本栏','pw-batch-all',`data-role="${role}"`)}${btn('清空','pw-batch-clear')}${btn('删除所选（'+batch.ids.size+'）','pw-batch-delete',batch.ids.size?'':'disabled')}`:''}</div></details>`}${composer&&role==='mine'?`<div data-rail="draft">${detail}</div>`:''}${cs.map(c=>`<div class="pw-comment ${c.id===selected?'is-selected':''}" data-rail="${esc(c.id)}">${TemplateFeatures.family(state)==='paper'?btn(c.learningMarked?'★ 已记录':'记录一下','mark-lesson',`data-id="${esc(c.id)}" aria-pressed="${!!c.learningMarked}"`):''}<button type="button" class="pw-quick-delete" data-action="pw-batch-single" data-id="${esc(c.id)}" aria-label="删除此条批注">删除</button>${batch.active?`<label class="pw-batch-check"><input type="checkbox" data-pw-batch-id="${esc(c.id)}" aria-label="选择批注 ${esc(c.id)}" ${batch.ids.has(c.id)?'checked':''}>选择</label>`:''}${!composer&&c.id===selected?detail:`<button class="rail-open" data-action="comment" data-id="${esc(c.id)}"><small>${esc(c.author||'未署名')}${role==='ai'?' 批注':' · '+statusName(c.status)}</small>${reviewHintBadge(c)}<strong>${esc(c.text)}</strong><span>${esc(c.quote?.slice(0,100)||'未提供原文选区')}</span></button>`}</div>`).join('')||(composer&&role==='mine'?'':'<p class="empty">暂无此类批注</p>')}</section>`;
  }).join('');
  document.querySelectorAll('.paper [data-comment]').forEach(el=>el.classList.toggle('focused',el.dataset.comment===selected));rail.classList.toggle('pw-dual',pwVisibleRoles().length>1);rail.style.height='';pwApply();
 };
 alignComments=function(){if($('.pw-grid'))return;pwOldAlign()};
 document.addEventListener('click',e=>{
  const mark=e.target.closest('[data-comment]');const b=e.target.closest('[data-action]');if(!b&&!mark)return;const a=b?.dataset.action;
- if(a==='pw-view'){pw.view=b.dataset.view;pw.leftOpen=true;pwSave();renderContent();return}
+ if(a==='pw-view'){pw.view=b.dataset.view;pwSave();renderContent();return}
  if(a==='pw-toggle'){const k=b.dataset.pwToggle;pw[k]=!pw[k];if(['argumentOpen','manuscriptOpen'].includes(k)){pw.leftOpen=pw.argumentOpen||pw.manuscriptOpen;pwLeft()}pwSave();if(softwareProject()){renderContent()}else{pwApply();panel()}}
  if(a==='pw-new-rule'){editKnowledge();document.getElementById('kind').value='写作原则'}
 if(a==='pw-tab'){pw.tab=b.dataset.tab;pwSave();pwLeft()}

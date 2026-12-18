@@ -45,7 +45,7 @@ function apply(store,state,args) {
   const current=active.find(sameIssue);
   if(current){items.push({index,status:'existing',id:current.id});continue;}
   const end=start+quote.length;
-  const comment={id,author:'AI',authorRole:'ai',issueKey,aiTarget:host.target,date:new Date().toISOString(),status:'todo',quote,problem,solution,text:'问题：'+problem+'\n建议：'+solution,segments:[],replies:[]};
+  const comment={id,author:'AI',authorRole:'ai',issueKey,aiTarget:host.target,date:new Date().toISOString(),status:'todo',quote,problem,solution,...Object.fromEntries(['basis','alternative','question'].filter(k=>item[k]?.trim()).map(k=>[k,item[k]])),text:'问题：'+problem+'\n建议：'+solution,segments:[],replies:[]};
   if (target.kind==='paragraph') comment.segments=[{block:target.paragraphId,start,end}];
   else if (target.kind==='task') comment.taskId=target.taskId;
   else {

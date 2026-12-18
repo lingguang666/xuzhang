@@ -6,6 +6,11 @@ function validate({id,before,after,mode,validateState,validateMaterials}){
  validateState(id,after);validateMaterials(id,after);
  if(JSON.stringify(before.project)!==JSON.stringify(after.project))throw error('不能修改初始化来源');
  if(mode==='browser'){
+   for(const [nodeId,node] of Object.entries(after.paperWorkflow?.nodes||{})){
+    const previous=before.paperWorkflow?.nodes?.[nodeId]?.localDeliveries;
+    if(JSON.stringify(previous||[])!==JSON.stringify(node.localDeliveries||[]))throw error('本地验收记录只随正式稿提交');
+   }
+   if(JSON.stringify(before.paperRuns||[])!==JSON.stringify(after.paperRuns||[]))throw error('计算版本须通过材料分析保存');
  require('./chapter-composition').guardState(before,after);
    for(const key of ['drama','software','contextRules','contextRuleHistory','impactTriage','impactTriageHistory','approvalRules','approvalHistory'])if(JSON.stringify(after[key]||{})!==JSON.stringify(before[key]||{}))throw error('接续资料设置请通过专用操作保存');
    if(JSON.stringify(after.claimLinks||{})!==JSON.stringify(before.claimLinks||{})||JSON.stringify(after.discussionReviews||[])!==JSON.stringify(before.discussionReviews||[]))throw error('主张关联与验收请通过专用操作保存');

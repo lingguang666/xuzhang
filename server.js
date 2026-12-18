@@ -42,6 +42,12 @@ const server=http.createServer(async(req,res)=>{try{
  if(req.method==='GET'&&route==='/api/health')return reply(res,200,{app:'xuzhang',archiveFormat:1,version:require('./package.json').version,instance:require('./runtime.cjs').instance,workflowVersion:require('./paper-capabilities').workflowVersion,sourceRoot:__dirname});
  if(req.method==='POST'&&route==='/api/runtime/stop'){if(!process.env.XUZHANG_STOP_TOKEN||req.headers.authorization!=='Bearer '+process.env.XUZHANG_STOP_TOKEN)fail('无效停止请求',403);stopping=true;res.setHeader('Connection','close');reply(res,200,{stopped:true});server.close(()=>{store.db.close();process.exit(0)});server.closeIdleConnections();return}
  if(req.method==='POST'){if(req.headers.origin!=='http://'+host||!((route==='/api/media-upload'||route==='/api/paper-docx')?req.headers['content-type']==='application/octet-stream':req.headers['content-type']?.startsWith('application/json'))||req.headers['x-xuzhang-client']!=='local-ui')fail('请从本机工作台提交',403)}
+ if(req.method==='POST'&&route==='/api/document-figures'){
+  const {sourceId,baseRevision,requestId}=await body(req);
+  if(typeof sourceId!=='string'||!sourceId||!Number.isSafeInteger(baseRevision)||typeof requestId!=='string'||requestId.length<8||requestId.length>120)fail('请核对文档编号、版本和请求编号');
+  const result=await require('./document-figures').web(store,{projectId:id(requested),sourceId,baseRevision,requestId});
+  return reply(res,200,result);
+ }
  if(route==='/api/paper-expressions'&&['GET','POST'].includes(req.method)){
   const record=store.get(id(requested));if(!record||require('./paper-presets').workspaceFamily(record.state)!=='paper')fail('仅限论文项目',400);
   if(req.method==='POST'&&(req.headers.origin!=='http://'+host||!req.headers['content-type']?.startsWith('application/json')||req.headers['x-xuzhang-client']!=='local-ui'))fail('请从本机工作台提交',403);
@@ -199,11 +205,23 @@ const server=http.createServer(async(req,res)=>{try{
   res.writeHead(200,{'Content-Type':'application/pdf','Content-Disposition':"inline; filename*=UTF-8''"+encodeURIComponent(item.name),'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff'});
   res.end(item.bytes);return;
  }
+ if(req.method==='POST'&&route==='/api/material-analysis'){
+  const a=await body(req),project=id(a.projectId),engine=require('./paper-analysis');
+  if(!a.save)return reply(res,200,await engine.read(store,project,a,true));
+  const result=store.mutate(project,a.baseRevision,a.requestId,{...a,tool:'web-series'},
+    s=>{engine.record(store,s,project,a.analysis,a.expectedRunId)});
+  return reply(res,200,{...result,project:store.get(project)});
+ }
  if(req.method==='GET'&&route==='/api/materials'){return reply(res,200,require('./material-service').create(store).read(u.searchParams.get('project'),u.searchParams.get('id')))}
  if(req.method==='GET'&&route==='/api/material-preview'){return reply(res,200,await require('./material-service').create(store).preview(u.searchParams.get('project'),u.searchParams.get('id')))}
  if(req.method==='POST'&&route==='/api/writing-rule'){const a=await body(req);const result=store.mutate(a.projectId,a.baseRevision,a.requestId,{tool:'web-writing-rule',...a},s=>paperPresets.organize(s,a));return reply(res,200,{...result,project:store.get(a.projectId)})}
  if(req.method==='POST'&&route==='/api/assets'){
- const b=await body(req),m=await manifest(b.project),category=categories[b.category];if(!category)fail('请选择文件类别');safeName(b.name);if(typeof b.data!=='string'||!b.data.length||b.data.length%4||!/^[A-Za-z0-9+/]*={0,2}$/.test(b.data))fail('文件内容无效');const buffer=Buffer.from(b.data,'base64');if(buffer.length>20*1024*1024)fail('单文件上限20MB',413);const aid='a-'+crypto.randomBytes(8).toString('hex'),folder=path.join(m.root,category,aid);await fsp.mkdir(folder,{recursive:true});await fsp.mkdir(path.join(folder,'原文件'));const file=path.join(folder,'原文件',b.name);await fsp.writeFile(file,buffer,{flag:'wx'});const a={id:aid,project:m.id,name:b.name,category:b.category,size:buffer.length,sha256:crypto.createHash('sha256').update(buffer).digest('hex'),path:file,part:typeof b.part==='string'?b.part.slice(0,180):'',note:typeof b.note==='string'?b.note.slice(0,2000):'',createdAt:new Date().toISOString()};await fsp.writeFile(path.join(folder,'_资产记录.json'),JSON.stringify(a,null,2),{flag:'wx'});store.addAsset(a);const textIndex=await assetSearch.index(m.id,a.id);return reply(res,201,{...a,textIndex});
+ const b=await body(req),m=await manifest(b.project),category=categories[b.category];if(!category)fail('请选择文件类别');safeName(b.name);if(typeof b.data!=='string'||!b.data.length||b.data.length%4||!/^[A-Za-z0-9+/]*={0,2}$/.test(b.data))fail('文件内容无效');const buffer=Buffer.from(b.data,'base64');if(buffer.length>20*1024*1024)fail('单文件上限20MB',413);
+ if(b.reuseDocument===true&&b.category==='参考资料'){
+  const prior=require('./document-figures').existingUpload(store,m.id,b,buffer);
+  if(prior)return reply(res,200,{...prior,reused:true});
+ }
+ const aid='a-'+crypto.randomBytes(8).toString('hex'),folder=path.join(m.root,category,aid);await fsp.mkdir(folder,{recursive:true});await fsp.mkdir(path.join(folder,'原文件'));const file=path.join(folder,'原文件',b.name);await fsp.writeFile(file,buffer,{flag:'wx'});const a={id:aid,project:m.id,name:b.name,category:b.category,size:buffer.length,sha256:crypto.createHash('sha256').update(buffer).digest('hex'),path:file,part:typeof b.part==='string'?b.part.slice(0,180):'',note:typeof b.note==='string'?b.note.slice(0,2000):'',createdAt:new Date().toISOString()};await fsp.writeFile(path.join(folder,'_资产记录.json'),JSON.stringify(a,null,2),{flag:'wx'});store.addAsset(a);const textIndex=await assetSearch.index(m.id,a.id);return reply(res,201,{...a,textIndex});
  }
  if(req.method==='GET'&&route==='/api/assets'){const pid=id(u.searchParams.get('project'));await manifest(pid);return reply(res,200,store.assets(pid))}
  if(req.method==='GET'&&['/api/paper-docx-image','/api/paper-docx-original'].includes(route)){

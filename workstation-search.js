@@ -46,6 +46,13 @@ function collect(s,files,nodes,nodeId,add){
   add('discussion',d.id,status==='accepted'?'已采纳的讨论摘要':'讨论摘要（待验收）',d.title,[d.summary],
    {discussionId:d.id,status,revision:d.revision,...(ids.length===1?{nodeId:ids[0]}:{})});
  }
+ if(!nodeId)for(const run of s.paperRuns||[]){
+  const {recipe:p,result:r}=run;
+  add('measurement',run.id,'论证材料 · 已保存试算',p.title,[run.id,p.originName,(r.exploratory?'探索参照 ≥ ':'判据 ≥ ')+r.threshold+' '+p.unit,
+   ...r.series.map(x=>x.label+' '+x.caseId+' 均值 '+x.mean+' 峰值 '+x.peak+(x.duration==null?' 时间待核':' 累计 '+x.duration+' s')),
+   ...r.comparisons.map(x=>x.left+' / '+x.right+' '+(x.blocked||[x.scope,x.reversal?'排序反转':'未见反转'].join(' ')))],
+   {runId:run.id,status:'试算记录，非研究结论'});
+ }
  const book=studio.data(s);
  if(s.paperConclusions){
   const D=require('./paper-conclusions');
@@ -53,7 +60,7 @@ function collect(s,files,nodes,nodeId,add){
    if(nodeId&&!r.uses.some(u=>u.nodeId===nodeId))continue;
    const position=D.usesText(r);
    add('conclusion',r.id,'全文论证草稿',r.id+' · '+D.labels[r.status]+' · 论证关系',[
-    r.claim,r.evidence,r.figures,r.question,...(r.materialIds||[]),
+    r.claim,r.evidence,r.figures,r.question,r.runId,...(r.materialIds||[]),
     r.dependsOn?.length?'依据 '+r.dependsOn.join('、'):'',r.downstream.length?'影响 '+r.downstream.join('、'):'',position
    ],{conclusionId:r.id,status:r.status});
   }
@@ -66,6 +73,14 @@ function collect(s,files,nodes,nodeId,add){
  for(const n of nodes){
   const chapter=s.paperWorkflow?.nodes?.[n.id]||{};
   const source=n.part||n.title||n.id;
+  if(s.paperDesign){
+   const design=require('./paper-design').compose(s,n.id);
+   for(const q of design.verifiedLiterature||[])add('plan',q.id,source,q.id+' 已核对文献',[q.source,q.support],{nodeId:n.id,field:'literature'});
+   if(design.methods){
+    const {endTable,placement,...facts}=design.methods;
+    add('plan','experiment',source,'实验复现与工况表',[...Object.values(facts),...endTable.map(r=>r.join(' '))],{nodeId:n.id,field:'experiment'});
+   }
+  }
   add('claim','chapter',source,'章节主张',[n.claim],{nodeId:n.id,field:'claim'});
   for(const entry of analysis.entries(s,n.id)){
    if(!active(entry)||!entry.evidence?.length||!entry.evidence.every(ref=>analysis.sourceStatus(ref,current)==='current'))continue;

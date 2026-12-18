@@ -20,6 +20,7 @@ for(const [i,name] of JSON.parse(process.env.TEMPLATES).entries()){
  db.addProject({id,name,input});
  if(name.startsWith('paper-'))db.mutate(id,1,'page-seed-'+id,{},s=>{
    s.paperWorkflow={version:1,active:'argument',history:[],nodes:{
+     'I-1':{methodsManuscript:{draft:'方法章已完成。'}},
      'I-0':{introManuscript:{draft:'试验样品在相同的条件下测量。试验样品分为两组。'}}
    }};
  });
@@ -234,6 +235,91 @@ def rules(page, template):
     print("PASS", template, "rules, edit, return", flush=True)
 
 
+def design(page):
+    def open_plan():
+        chapter(page)
+        page.locator('[data-action=wl-tab][data-tab=plan]').first.click()
+        page.locator("[data-design=outline]").wait_for()
+
+    def click(key):
+        page.locator(f'[data-pd="{key}"]').click()
+
+    def fill(k, value):
+        page.locator(f'[data-k="{k}"]').fill(value)
+
+    def commit(marker):
+        with page.expect_response(lambda r: r.request.method == "POST" and r.url.endswith("/api/state")
+                                  and marker in r.request.post_data) as result:
+            click("save")
+        assert result.value.ok, result.value.text()
+        page.locator("[data-pd=save]").wait_for(state="detached")
+
+    open_plan()
+    assert "4 章" in page.locator("[data-design=outline]").inner_text()
+    assert not page.locator("[data-design=questions]").count()
+    page.locator("[data-design=outline] summary").click()
+    click("outline")
+    click("add")
+    page.locator("[data-k=title]").last.fill("独立讨论")
+    page.locator("[data-k=task]").last.fill("解释观察差异")
+    page.locator("[data-pd=up]").last.click()
+    commit("独立讨论")
+    page.locator('aside.nav [data-action=wl-chapter]').filter(has_text="独立讨论").wait_for()
+    page.locator("[data-design=questions] > summary").click()
+    click("M")
+    for k in ("target", "purpose", "zh", "criteria", "phenomenon"):
+        fill(k, "试验中出现短时峰值")
+    fill("question", "【】")
+    fill("en", "short peak")
+    click("save")
+    assert "请填写" in page.locator(".pd-panel [role=status]").inner_text()
+    fill("question", "相似条件下是否观察到短时峰值？")
+    commit("short peak")
+    page.locator("[data-design=experiment] > summary").click()
+    click("experiment")
+    fill("col0", "处理时间 / s")
+    fill("v0", "10")
+    fill("repeats", "2")
+    click("case")
+    page.locator("[data-k=v0]").last.fill("20")
+    page.locator("[data-k=repeats]").last.fill("3")
+    for k in ("object", "preparation", "apparatus", "procedure", "comparison", "calculation"):
+        fill(k, "已核对记录")
+    for k in ("reproduce", "compare", "recalculate", "confirmed"):
+        page.locator(f'[data-k="{k}"]').check()
+    commit("处理时间 / s")
+    page.reload()
+    open_plan()
+    assert "5 章" in page.locator("[data-design=outline]").inner_text()
+    page.locator(".main>header [data-action=workspace-architecture]").click()
+    page.locator("#modal [data-guide-tab=writing]").click()
+    prompt = page.locator("#modal [data-grill-text=prompt]").last.input_value()
+    assert "已确认的正文共 5 章" in prompt and "独立讨论、结论" in prompt
+    page.locator("#modal [data-guide-close]").click()
+    page.locator("[data-design=experiment] > summary").click()
+    assert page.locator(".pd-panel tbody tr").last.locator("td").all_inner_texts() == ["Case 2", "20", "3"]
+    page.locator("[data-design=questions] > summary").click()
+    assert "M1" in page.locator(".pd-item").inner_text()
+    assert not page.locator("#modal[open]").count()
+    page.locator('aside.nav [data-action="wh-preview"]').click()
+    page.locator("#fm-I-1 [data-case-table]").wait_for()
+    page.locator('.main>header [data-action=wh-open]').click()
+    with page.expect_download(timeout=20000) as result:
+        page.locator("[data-action=fm-export-word]").first.click()
+    from zipfile import ZipFile
+    from xml.etree import ElementTree
+    with ZipFile(result.value.path()) as archive:
+        doc = ElementTree.fromstring(archive.read("word/document.xml"))
+    ns = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
+    text = "".join(n.text or "" for n in doc.iter(ns + "t"))
+    assert text.count("Case 2") == 1 and text.index("方法章已完成") < text.index("Case 2") < text.index("3 结果")
+    assert "4 独立讨论" in text and "5 结论" in text and "short peak" not in text
+    borders = doc.find(".//" + ns + "tblBorders")
+    assert {edge.tag for edge in borders} == {ns + "top", ns + "bottom"}
+    assert doc.find(".//" + ns + "tcBorders/" + ns + "bottom") is not None
+    print("PASS editable outline, literature questions and experimental table persisted", flush=True)
+
+
 def exercise(browser, base):
     errors = []
     page = browser.new_page(viewport={"width": 1440, "height": 860})
@@ -252,6 +338,7 @@ def exercise(browser, base):
             frame(page, template)
             if template == "paper-research":
                 linked_finding(page)
+                design(page)
             if template.startswith("paper-"):
                 language(page, template)
             else:

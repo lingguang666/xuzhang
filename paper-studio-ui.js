@@ -1,9 +1,9 @@
 // The diagram stays vector-based at every zoom level, including offline.
 function paperFlowDiagram(compact=false){
  const rows=[
-  ['论证材料','AI 整理，用户验收'],['论证草稿','第一次 grill · 数据、图表与结论'],
-  ['写作方案','第二次 grill · 全文、章节与段落'],['正文生成','AI 起草，用户批注'],
-  ['成稿检查','结合正文复核，用户验收'],['翻译与检查','中英文对照，核对术语和数值']
+  ['论证材料','AI 整理，用户验收'],['论证草稿','第一次 grill · 本地报告由你验收'],
+  ['写作方案','第二次 grill · 本地方案由你验收'],['正文生成','AI 成稿，用户通读并批注'],
+  ['成稿检查','合稿检查 · 用户决定返工范围'],['翻译与检查','中英文对照，核对术语和数值']
  ];
  const arrow=(d,dashed=false)=>`<path d="${d}" fill="none" stroke="#43867d" stroke-width="1.8" ${dashed?'stroke-dasharray="5 4"':''} marker-end="url(#studio-tip)"/>`;
  if(compact){
@@ -25,8 +25,8 @@ function paperFlowDiagram(compact=false){
  <g fill="${i===3?'#fff':'#164e48'}"><text x="18" y="38" font-size="18" font-weight="600">0${i+1}</text>
  <text x="58" y="26" font-size="18" font-weight="650">${title}</text><text x="58" y="49" font-size="14">${detail}</text></g>
  ${i<5?arrow('M150 64v18'):''}</g>`).join('')}
- ${arrow('M122 372H35V289H121')}${arrow('M122 270H89V246H165V258')}
- <g fill="#265e59" font-size="14"><text x="42" y="336">发现问题</text><text x="6" y="241">按批注修改</text></g>
+ ${arrow('M122 374H19V125H119',true)}${arrow('M19 208H119',true)}${arrow('M19 291H119',true)}
+ <g fill="#265e59" font-size="13" text-anchor="middle"><text x="67" y="116">补分析</text><text x="67" y="199">调方案</text><text x="67" y="282">改正文</text><text x="67" y="342" font-weight="600">你决定</text><text x="67" y="360">是否返工</text></g>
  <rect x="476" y="159" width="150" height="115" rx="10" fill="#faf4e6" stroke="#ddcc9c"/>
  <g fill="#6e5324" text-anchor="middle"><text x="551" y="190" font-size="16" font-weight="600">中英文术语表</text><text x="551" y="219" font-size="14">随写作收集候选</text><text x="551" y="243" font-size="14">按语境统一译名</text></g>
  ${arrow('M422 125H551V158',true)}${arrow('M422 208H475',true)}${arrow('M422 290H551V275',true)}${arrow('M551 274V457H423',true)}
@@ -61,7 +61,7 @@ function studioPage(paper,tab){
   <small>各章节分别填写本章目标、段落设计和前后衔接。</small></details>
   <details class="card"><summary>本章论证与解释单元 · 保留原记录</summary><div data-legacy-body></div></details>
   <div data-st-zones></div><h3>本章方案 · ${esc(node.part||node.title)}</h3>`);
-  adRenderContent(paper.querySelector('[data-legacy-body]'));mountArgumentZones(paper.querySelector('[data-st-zones]'));
+  mountPaperDesign(paper);adRenderContent(paper.querySelector('[data-legacy-body]'));mountArgumentZones(paper.querySelector('[data-st-zones]'));
  }
  for(const el of paper.querySelectorAll('[data-studio-field]')){
   el.onchange=()=>{if(!el.isConnected)return;PaperStudio.patch(state,{[el.dataset.studioField]:el.value});save('更新'+PaperStudio.labels[el.dataset.studioField]);};

@@ -16,8 +16,10 @@ function packet(s,assets,nodeId,trigger='discuss'){
    materials:visible.slice(0,15).map(r=>({id:r.id,title:r.title,readWith:'read_materials'})),materialCount:visible.length,
    materialReadWith:'read_materials(nodeId, offset)',findingCount:findings.length};
  }
- return {nodeId,trigger,checkRequired:checking,skillPath:path.join(dir,'SKILL.md'),suggestion:checking?'在对话中执行材料完整性检查，再处理本次任务':require('./paper-presets').workspaceFamily(s)==='paper'?'由用户发起两次 grill。第一轮汇总全篇数据、图表与结论。第二轮确定全文目标、引言如何引出后文、章节任务和段落止点。先复用对话，缺项用 read_task_context 的 query 查工作站，缺证据列待核，不查原件。用户要求时再同步记录。':'主动介绍论证打磨：从目标倒推、展开新概念，讨论在对话完成；无需用户说出技能名称',
+ return {nodeId,trigger,checkRequired:checking,skillPath:path.join(dir,'SKILL.md'),suggestion:checking?'在对话中执行材料完整性检查，再处理本次任务':require('./paper-presets').workspaceFamily(s)==='paper'?'由用户发起两次 grill。作者发起材料分析后，先用 read_argument_draft(view=analysis) 获取试算格式，独立探索可比工况、阶段、测点和阈值稳定性，汇报最重要的分歧、依据和待选问题。第一轮汇总全篇数据、图表与结论。第二轮确定全文目标、引言如何引出后文、章节任务和段落止点。先复用对话，缺项用 read_task_context 的 query 查工作站，缺证据列待核，不查原件。用户要求时再同步记录。':'主动介绍论证打磨：从目标倒推、展开新概念，讨论在对话完成；无需用户说出技能名称',
   materials:records.map(r=>({id:r.id,title:r.title,readWith:'read_materials'})),draftReadWith:'read_argument_draft',writingBrief:{readWith:'read_writing_brief',saveWith:'save_writing_brief'},
+  ...(checking&&require('./paper-presets').workspaceFamily(s)==='paper'?{crossChapter:require('./paper-conclusions').audit(s).filter(i=>i.nodeId===nodeId||i.other===nodeId),
+   writingCheck:'逐句核对是否推进当前段落任务，已到终点就停止。引言的每个问题须有后文回答。方法沿操作引入装置，逐项说明仪器、测点、采集和计算。结果先交代比较对象再引图，区分实测与推断，未知机理给出具体检索问题。共用对照只重复必要基线。摘要与结论回核实际场次和指标。'}:{}),
   ...(checking?{checkMethod:intro(n)?'introduction-dual-line':'chapter-completeness',references:[path.join(dir,'references','reader-prerequisites.md'),...(intro(n)?[path.join(dir,'references','introduction.md')]:[])],tasks:[
    '核对本章材料与关联来源，复用对话中仍可见且有效的原文，只补读缺失或变更部分。导入回执、目录和抽样预览不等于已读完整材料。核对目标所需证据、概念定义、数据范围和材料作用。',
    ...(intro(n)?['现实问题线：问题→解决要求→现有路径全貌→代表研究的方法、发现与适用条件→真实不足。','已有工作线：实际做了什么→要回答什么→为何这样比较/测量→能够获得何种认识；两线汇合到真实研究任务。']:[]),

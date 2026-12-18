@@ -1,0 +1,10 @@
+'use strict';
+const assert=require('node:assert/strict'),path=require('node:path'),{inspect}=require('../runtime-status.cjs');
+const expected={sourceRoot:path.resolve(__dirname,'..'),workflowVersion:'test-v2'};
+assert.equal(inspect({},expected).status,'unknown');
+assert.equal(inspect({sourceRoot:expected.sourceRoot},expected).status,'unknown');
+assert.equal(inspect({sourceRoot:expected.sourceRoot,workflowVersion:'test-v2'},expected).status,'current');
+assert.equal(inspect({sourceRoot:path.join(expected.sourceRoot,'old'),workflowVersion:'test-v2'},expected).status,'outdated');
+assert.equal(inspect({workflowVersion:'test-v1'},expected).needsRestart,true);
+assert.equal(inspect({},expected).needsRestart,false);
+console.log('PASS runtime diagnostics: missing metadata is unknown; different source/version is outdated; matching metadata is current');

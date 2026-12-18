@@ -31,7 +31,7 @@ function read(store, input) {
 function present(store,name,input,result) {
   if(!input.projectId||!result||Array.isArray(result))return result;
   // Task context projects its own versioned rules. Never append unbudgeted text.
-  if(name==='read_task_context')return result;
+  if(name==='read_task_context'||(name==='read_writing_brief'&&input.view))return result;
   if(input.view==='focused'&&name==='read_manuscript_section'){
     const s=store.get(input.projectId).state;
     const locks=(s.originalLocks||[]).filter(r=>r.nodeId===input.nodeId&&(r.sectionId||'')===(input.sectionId||''));

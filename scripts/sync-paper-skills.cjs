@@ -1,0 +1,5 @@
+'use strict';
+const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto');
+const source=path.resolve(__dirname,'../skills'),target=process.argv[2]&&path.resolve(process.argv[2]),check=process.argv.includes('--check');
+if(!target)throw Error('Usage: node sync-paper-skills.cjs <runtime skills directory> [--check]');
+const names=['argument-refinement','argument-to-manuscript','manuscript-final-review'],diff=[];for(const name of names){function walk(dir){for(const e of fs.readdirSync(dir,{withFileTypes:true})){const p=path.join(dir,e.name),rel=path.relative(source,p),q=path.join(target,rel);if(e.isDirectory())walk(p);else if(!fs.existsSync(q)||!fs.readFileSync(p).equals(fs.readFileSync(q))){diff.push(rel);if(!check){fs.mkdirSync(path.dirname(q),{recursive:true});fs.copyFileSync(p,q)}}}}walk(path.join(source,name));}console.log(JSON.stringify({canonical:source,target,mode:check?'check':'sync',differences:diff},null,2));if(check&&diff.length)process.exitCode=1;

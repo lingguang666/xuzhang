@@ -1,0 +1,14 @@
+const assert=require('node:assert/strict'),R=require('../results-workspace');
+const n={id:'R',title:'结果',part:'结果',logic:'',claim:'',question:''};
+const s={project:{input:{workflowMode:'guided'}},blueprint:{nodes:[n]},paperWorkflow:{version:1,active:'argument',history:[],nodes:{R:{resultsConfig:{sections:[{id:'3.1',title:'过程',enabled:true,goal:'解释过程',argument:'比较'}]},resultsSections:{}}}}};
+for(const k of R.stages)assert(R.initialAllowed(s,n,k));
+let ex={...R.empty('explanations'),sourceSnapshot:R.source(s,n,'3.1'),items:[{id:'p1',phenomenon:'变化',anchor:'图1',candidates:[{id:'c1',explanation:'候选解释',basis:'观察关系'}]}]};
+R.save(s,n,'3.1','explanations',ex,R.base(s,n,'3.1','explanations'));
+const a={...R.empty('argument'),explanation:'写作中补充的新分析',findings:'发现'};R.save(s,n,'3.1','argument',a,R.base(s,n,'3.1','argument'));
+const sources=R.writingSources(s,n);assert(sources.sections[0].decisions.some(x=>x.origin==='candidate'));assert(sources.sections[0].decisions.some(x=>x.origin==='argument'));
+assert(!R.readiness(s,n,'chapter').explanations);
+const plan={...R.empty('plan'),goal:'目标',order:'顺序',transitions:'关系',figures:'图表安排',allocation:'分工',sourceSnapshot:R.planSource(s,n,'chapter')};R.save(s,n,'chapter','plan',plan,R.base(s,n,'chapter','plan'));
+R.confirm(s,n,'chapter',R.base(s,n,'chapter','plan'),'用户认可写作方案');
+const draft={...R.empty('manuscript'),draft:'含新分析的稿件',sourceSnapshot:R.planSource(s,n,'chapter')};R.save(s,n,'chapter','manuscript',draft,R.base(s,n,'chapter','manuscript'));
+assert.equal(R.read(s,n,'chapter','manuscript').draft,draft.draft);assert.throws(()=>R.save(s,n,'chapter','manuscript',draft,'stale'));
+console.log('PASS guided flow without material passes or explanation confirmations: analysis, candidates, plan, manuscript; stale guard retained');

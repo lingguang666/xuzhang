@@ -6,7 +6,7 @@ dest=Path(sys.argv[1]).resolve()
 python=dest/'python.exe'
 minor=subprocess.check_output([str(python),'-c','import sys;print(sys.version_info.minor)'],text=True).strip()
 if minor!=str(sys.version_info.minor):raise SystemExit('Use the build Python matching the bundled Python minor version')
-for module,package in [('docx','python-docx'),('pptx','python-pptx'),('PIL','pillow'),('lxml','lxml'),('openpyxl','openpyxl'),('et_xmlfile','et_xmlfile'),('xlsxwriter','xlsxwriter'),('typing_extensions','typing_extensions')]:
+for module,package in [('docx','python-docx'),('pptx','python-pptx'),('PIL','pillow'),('lxml','lxml'),('openpyxl','openpyxl'),('xlrd','xlrd'),('et_xmlfile','et_xmlfile'),('xlsxwriter','xlsxwriter'),('typing_extensions','typing_extensions')]:
     spec=util.find_spec(module)
     if not spec:raise SystemExit('Missing build dependency: '+package)
     origin=Path(spec.origin)
@@ -67,4 +67,4 @@ if bin_dir.exists():
         if any(Path(f).name.lower() in added for f in info.get('files',[])):
             location=Path(info.get('link',{}).get('source',''))/'info/licenses'
             if location.is_dir():shutil.copytree(location,dest/'licenses'/info['name'],dirs_exist_ok=True)
-subprocess.run([str(python),'-B','-c','from PIL import Image;from lxml import etree;import docx,pptx,openpyxl,pypdf;import io;docx.Document().save(io.BytesIO());pptx.Presentation().save(io.BytesIO())'],check=True)
+subprocess.run([str(python),'-B','-c','from PIL import Image;from lxml import etree;import docx,pptx,openpyxl,xlrd,pypdf;import io;docx.Document().save(io.BytesIO());pptx.Presentation().save(io.BytesIO())'],check=True)

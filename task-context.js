@@ -1,7 +1,11 @@
 'use strict';
 const crypto=require('node:crypto'),M=require('./material-records');
 const token=value=>'sha256:'+crypto.createHash('sha256').update(JSON.stringify(value)).digest('hex');
-function catalog(packet){const r=packet.record;return {id:r.id,title:r.title,type:r.type,uses:r.uses.map(u=>({nodeId:u.nodeId,purpose:u.purpose?.slice(0,120)})),links:M.links(r),recording:r.recording,version:packet.expectedBase,staleSources:packet.staleSources,readWith:'read_materials(materialId)',complete:false};}
+function catalog(packet){const r=packet.record;
+ if(r.galleryCoverId)return {id:r.id,title:r.title,type:r.type,...(r.figureCount!==undefined?{figureCount:r.figureCount}:{}),uses:r.uses.map(u=>({nodeId:u.nodeId,purpose:u.purpose?.slice(0,120)})),
+  album:{count:M.links(r).filter(e=>e.kind==='component').length,coverId:r.galleryCoverId,sections:Object.keys(r.gallerySections||{}).length},
+  version:packet.expectedBase,staleCount:packet.staleSources.length,readWith:'read_materials(materialId)',complete:false};
+ return {id:r.id,title:r.title,type:r.type,...(r.figureCount!==undefined?{figureCount:r.figureCount}:{}),uses:r.uses.map(u=>({nodeId:u.nodeId,purpose:u.purpose?.slice(0,120)})),links:M.links(r),recording:r.recording,version:packet.expectedBase,staleSources:packet.staleSources,readWith:'read_materials(materialId)',complete:false};}
 // Keep a small index in the requesting MCP connection, including for projects
 // served by short-lived relay processes. Store hashes only, never document text.
 // Without an explicit receipt every request is a fresh read.

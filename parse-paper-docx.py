@@ -69,6 +69,8 @@ with ZipFile(SOURCE) as z:
     deleted_context={}
     revisions={'insertions':len(doc.findall('.//w:ins',NS)),'deletions':len(doc.findall('.//w:del',NS)),'moves':len(doc.findall('.//w:moveFrom',NS))+len(doc.findall('.//w:moveTo',NS))}
     if any(revisions.values()): errors.append('存在修订记录：预览显示插入内容、隐藏删除内容；未接受或拒绝原Word修订，原文件完整保留')
+    from figure_scope import word_scope
+    allowed = word_scope(doc.find('w:body',NS))
     def paragraph(p):
         global pnumber
         pnumber+=1; pid=f'p{pnumber:04d}'; text=''; runs=[]; maths=[]; pics=[]; starts={c:0 for c in active}
@@ -118,6 +120,7 @@ with ZipFile(SOURCE) as z:
                 elif branches: walk(branches[0],style)
                 return
             if node.tag=='{'+A+'}blip' or name=='imagedata':
+                if p not in allowed: return
                 rid=node.get('{'+R+'}embed') or node.get('{'+R+'}id') or node.get('{'+R+'}link')
                 target=unquote(rels.get(rid,''))
                 file=posixpath.normpath(posixpath.join('word',target)).lstrip('/')

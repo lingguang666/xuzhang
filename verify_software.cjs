@@ -1,0 +1,57 @@
+'use strict';
+const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
+const {Client}=require('@modelcontextprotocol/sdk/client/index.js'),{StdioClientTransport}=require('@modelcontextprotocol/sdk/client/stdio.js');
+const {openStore}=require('./store'),board=require('./software-board');
+async function main(){
+ const root=fs.mkdtempSync(path.join(__dirname,'验证数据/software-')),projectFolder=path.join(root,"论文测试"),client=new Client({name:'software-test',version:'1'});
+ let store;fs.mkdirSync(projectFolder);
+ try{
+ await client.connect(new StdioClientTransport({command:process.execPath,args:[path.join(process.env.XUZHANG_TEST_APP||__dirname,'mcp-server.js')],env:{...process.env,XUZHANG_DATA_ROOT:root,XUZHANG_CATALOG_ROOT:root},stderr:'pipe'}));
+ const call=async(name,arguments_)=>{const r=await client.callTool({name,arguments:arguments_});const body=r.content[0].text;try{return {...JSON.parse(body),error:!!r.isError}}catch{if(r.isError&&body.includes('disabled'))return {error:true};throw Error(name+': '+body)}};
+ const create={requestId:'create-software-test',name:'编程测试',goal:'保留要求',templateId:'software-board',projectDirectory:root,storageConfirmed:true};
+ const p=await call('create_project',create);assert.equal(p.error,false);const projectId=p.projectId;store=openStore(p.storageRoot);
+ assert.equal((await call('create_project',create)).projectId,projectId);
+ await call('select_project',{projectId});
+ const args={projectId,baseRevision:1,requestId:'create-requirement-test',reason:'用户要求',title:'刷新看板',request:'对话后能看到变化',criteria:['刷新显示最新内容'],status:'doing'};
+ const t=await call('update_requirement',args);assert.equal(t.error,false);assert.match(t.id,/^REQ-/);assert.equal(t.status,'doing');assert.deepEqual(await call('update_requirement',args),t);
+ assert.equal((await call('read_project',{projectId})).total,1);assert.ok(!JSON.stringify(await call('read_project',{projectId})).includes('刷新看板'));
+ const single=await call('read_requirement',{projectId,id:t.id});assert.equal(single.task.request,args.request);assert.equal(single.task.history,undefined);
+ const found=await call('search_requirements',{projectId,query:'刷新'});assert.equal(found.tasks[0].id,t.id);assert.deepEqual(Object.keys(found.tasks[0]).sort(),['id','status','title']);
+ assert.equal((await call('update_requirement',{...args,requestId:'stale-write'})).error,true);
+ assert.equal((await call('update_requirement',{projectId,baseRevision:2,requestId:'no-proof-complete',reason:'错误测试',id:t.id,status:'done'})).error,true);
+ const complete=await call('update_requirement',{projectId,baseRevision:2,requestId:'verified-complete',reason:'实际测试通过',id:t.id,checks:[{criterion:0,result:'pass',evidence:'隔离测试记录：版本2内容已刷新显示'}]});assert.equal(complete.status,'done');assert.equal(complete.revision,3);
+ const changed=await call('update_requirement',{projectId,baseRevision:3,requestId:'change-definition',reason:'增加要求',id:t.id,criteria:['刷新显示最新内容','不覆盖输入']});assert.equal(changed.status,'verify');assert.deepEqual(board.board(store.get(projectId).state).tasks[0].checks,[]);
+ assert.deepEqual(await call('update_requirement',args),t);
+ const history=require('./version-history').detail(store,projectId,4);assert.ok(history.changes.some(c=>c.area==='需求进度'));assert.ok(!JSON.stringify(history.changes).includes('"history"'));
+ const raw=store.get(projectId);raw.state.software.tasks[0].status='done';assert.throws(()=>store.save({id:projectId,baseRevision:raw.revision,requestId:'bypass-state-save',state:raw.state}));
+ assert.equal((await call('update_requirement',{projectId,baseRevision:4,requestId:'duplicate-proof',reason:'重复测试',id:t.id,checks:[{criterion:0,result:'pass',evidence:'x'},{criterion:0,result:'pass',evidence:'x'}]})).error,true);
+ const paper=await call('create_project',{...create,projectDirectory:projectFolder,requestId:'create-paper-test',name:'论文测试',templateId:'paper-research',workflowMode:'flexible'});assert.equal(paper.error,false);
+ await call('read_template_capabilities',{view:'interfaces',groups:['software']});
+ assert.equal((await call('update_requirement',{...args,projectId:paper.projectId,baseRevision:1,requestId:'reject-paper-write'})).error,true);
+ assert.equal((await call('update_requirement',{...args,requestId:'cross-project-write',baseRevision:4,id:t.id})).error,true);
+ await call('select_project',{projectId});
+ assert.equal(store.get(projectId).revision,4);
+ assert.equal(board.designRecords(store.get(projectId).state).length,0);
+ const model={projectId,reason:'已确认的模板设计'};
+ const object=await call('save_software_design',{...model,baseRevision:4,requestId:'design-object-test',kind:'object',status:'confirmed',title:'平民'});
+ assert.equal(object.error,false);assert.match(object.id,/^DES-/);
+ const attrArgs={...model,baseRevision:5,requestId:'design-attribute-test',kind:'attribute',status:'confirmed',title:'身价上限',objectId:object.id,initialValue:'30',unit:'两',formula:'按宫殿数量取值',trigger:'宫殿数量变化'};
+ await assert.rejects(call('save_software_design',{...attrArgs,status:'pending'}),/confirmed/);
+ const attr=await call('save_software_design',attrArgs);
+ assert.equal(attr.error,false);assert.deepEqual(await call('save_software_design',attrArgs),attr);
+ const rule=await call('save_software_design',{...model,baseRevision:6,requestId:'design-rule-test',kind:'rule',status:'confirmed',title:'满员分红',relatedIds:[attr.id],exception:'超过上限舍去'});
+ assert.equal(rule.error,false);
+ const foundDesign=await call('read_software_design',{projectId});
+ assert.equal(foundDesign.total,3);assert.equal(foundDesign.records.find(r=>r.id===attr.id).objectId,object.id);
+ assert.equal(foundDesign.records.find(r=>r.id===attr.id).formula,undefined);
+ const details=await call('read_software_design',{projectId,id:attr.id});
+ assert.equal(details.record.formula,attrArgs.formula);assert.equal(details.record.status,'confirmed');
+ assert.equal((await call('save_software_design',{...attrArgs,requestId:'design-stale-test',id:attr.id})).error,true);
+ assert.equal((await call('save_software_design',{...attrArgs,baseRevision:7,requestId:'design-bad-owner-test',objectId:rule.id})).error,true);
+ assert.ok(require('./version-history').detail(store,projectId,7).changes.some(c=>c.area==='设计说明'));
+ assert.equal(board.board(store.get(projectId).state).tasks[0].id,t.id);
+ assert.equal(store.get(projectId).revision,7);assert.equal(store.get(paper.projectId),null);assert.equal(paper.revision,1);
+ console.log('PASS software: MCP create, verification, version conflicts, design records, links, history, and legacy tasks');
+ }finally{await client.close();store?.close()}
+}
+main().catch(e=>{console.error(e);process.exitCode=1});

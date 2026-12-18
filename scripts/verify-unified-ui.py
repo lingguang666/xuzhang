@@ -37,6 +37,7 @@ JSON.parse(process.env.FIXTURE_IDS).forEach((type,i)=>{
  store.addProject({id,name:names[i],input});
  // Seed a pre-existing manuscript, without simulating a new AI task.
  if(type.startsWith('paper'))store.mutate(id,1,'demo-sample-ui-'+i,{tool:'import_paper_docx'},s=>{
+ if(type==='paper-research')s.importedDocument={paragraphs:[],comments:[],objects:[]};
  s.paperWorkflow||={version:1,active:'argument',nodes:{},history:[]};s.paperWorkflow.nodes[s.blueprint.nodes[0].id]={introManuscript:{draft:'不同测点的温度随时间变化，峰值出现的时刻也有差异。\\n\\n图 1 给出了各测点的温度变化。'}};
  s.comments.push({id:'n1',author:'我',status:'todo',text:'说明两组曲线的差异。',segments:[],quote:'测点',workflowNode:s.blueprint.nodes[0].id,workflowStage:'manuscript'});
  });
@@ -82,6 +83,7 @@ def expected_controls(state, width):
 
 def check_navigation(data, template, label):
     if template != "software-board":
+        assert not any(a in ("ps-mode", "fm-export-word") for a, _ in data["header"]), label
         assert ["wh-open", "工具与连接"] in data["header"], label
         assert not any(a == "wh-open" or t == "工具与设置" for a, t in data["nav"]), label
     if template in PAPER_CHAPTERS:
@@ -227,6 +229,54 @@ def run_checks(browser, port, widths, output):
             page.locator('aside.nav [data-action="wh-preview"]').click()
             page.locator(".fm-paper").wait_for()
             capture(template, "preview")
+            page.set_viewport_size(dict(width=1467, height=781))
+            note = page.locator('[data-rail="n1"]')
+            note.locator('.rail-open').click()
+            note.locator("#reply").wait_for()
+            assert not note.locator('#status,label[for=status],.bp-link,#bp-comment-target,[data-action=bp-from-comment]').count()
+            assert all(t not in note.text_content() for t in ("当前处理状态", "关联章节与蓝图", "AI处理后可标为"))
+            for action in ("mark-lesson", "pw-batch-single"):
+                assert note.locator(f'[data-action="{action}"]').is_visible()
+            assert note.get_by_text("定位原文", exact=True).is_visible()
+            note.locator("#reply").fill("新项目的补充意见")
+            with page.expect_response(lambda r: r.request.method == "POST" and r.url.endswith("/api/state")
+                                      and "新项目的补充意见" in r.request.post_data) as saved:
+                note.locator("#reply-form button").click()
+            assert saved.value.ok, saved.value.text()
+            note.locator(".reply").filter(has_text="新项目的补充意见").wait_for()
+            switch = page.locator('[data-pw-toggle="leftOpen"]')
+            directory = page.locator("#pw-left")
+            assert directory.is_visible() and switch.inner_text() == "收起目录"
+            assert not page.locator(".export-workflow-rule,.pw-controls [data-action=docx-open],aside.nav .project .tag").count()
+            paper = page.locator(".fm-paper")
+            width = paper.bounding_box()["width"]
+            switch.click()
+            assert not directory.is_visible() and switch.get_attribute("aria-expanded") == "false"
+            assert paper.bounding_box()["width"] > width and page.locator("aside.nav").is_visible()
+            page.reload()
+            page.locator(".fm-paper").wait_for()
+            assert not directory.is_visible() and switch.inner_text() == "展开目录"
+            switch.click()
+            assert directory.is_visible() and switch.get_attribute("aria-expanded") == "true"
+            for screen in (953, 768, 390):
+                page.set_viewport_size(dict(width=screen, height=781))
+                page.evaluate("() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)))")
+                assert directory.is_visible()
+                width = paper.bounding_box()["width"]
+                switch.click()
+                assert not directory.is_visible()
+                if screen == 953:
+                    assert paper.bounding_box()["width"] > width + 100
+                switch.click()
+                assert directory.is_visible()
+            page.set_viewport_size(dict(width=1467, height=781))
+            page.locator('[data-action="wl-navigation"]').click()
+            assert directory.is_visible() and not page.locator("aside.nav").is_visible()
+            page.locator('[data-action="wl-navigation"]').click()
+            page.locator('.main>header [data-action="wh-open"]').click()
+            for action in ("fm-export-word", "ps-mode", "docx-open"):
+                assert page.locator(f'#modal [data-action="{action}"]').is_visible()
+            page.locator("#modal [data-action=close]").last.click()
             page.locator("aside.nav [data-page=assets]").first.click()
             page.locator("[data-action=mat-refresh]").first.wait_for()
             for selector in ("#mat-type", "#mat-chapter", "#mc-keyword", "#ml-history"):

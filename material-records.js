@@ -10,8 +10,62 @@ const MaterialRecords=(()=>{
   else add('logic',(n.part||n.title)+' · 既有论证',logic,n.question,n.claim);
   for(const [sid,section]of Object.entries(w.resultsSections||{})){const m=section.materials;if(m)add('result-'+encodeURIComponent(sid).replace(/%/g,'-'),(n.part||n.title)+' · '+sid+'材料',[m.sources,m.previews].filter(Boolean).join('\n\n'),m.needs);}
  }return rows;}
- function list(s,assets=[]){const files=new Map(assets.map(a=>[a.id,a]));const rows=new Map([...legacy(s),...assets.map(a=>({...empty(a.id),title:a.name,type:infer(a),assetId:a.id,description:a.note||'',uses:a.part?[{nodeId:a.part,purpose:a.note||'',relation:''}]:[]}))].map(r=>[r.id,r]));for(const r of Object.values(s.materialRecords||{}))rows.set(r.id,structuredClone(r));return [...rows.values()].map(r=>({...r,file:files.get(r.assetId)||null}));}
- function version(r){const {file,updatedAt,sourceVersions,...d}=r;const R=typeof module!=='undefined'&&module.exports?require('./results-workspace'):ResultsWorkspace;return R.token(JSON.stringify([d,file?.sha256||'']));}
+ // Keep the original, manuscript and source graph intact. Project a live album
+ // from its saved order so restoring a picture also restores its place and cover.
+ const deletedImage=r=>r?.lifecycle==='retired'&&!!r.imageDeletion;
+ function albumView(r,removed){
+  if(!r.galleryCoverId||!removed.size||!links(r).some(e=>e.kind==='component'&&removed.has(e.targetId)))return;
+  const sections={};
+  let heading,first;
+  r.links=links(r).filter(e=>{
+   if(e.kind!=='component')return true;
+   heading=r.gallerySections?.[e.targetId]||heading;
+   if(removed.has(e.targetId))return false;
+   first||=e.targetId;
+   if(heading){sections[e.targetId]=heading;heading='';}
+   return true;
+  });
+  if(!first)r.lifecycle='retired';
+  else if(removed.has(r.galleryCoverId))r.galleryCoverId=first;
+  if(r.gallerySections)r.gallerySections=sections;
+ }
+ function setImageDeleted(s,assets,id,base,remove){
+  const {record,expectedBase}=packet(s,assets,id);
+  if(!base||expectedBase!==base||deletedImage(record)===remove)throw Error('图片状态已变化，请重新打开图片');
+  if(!record.file||infer(record.file)!=='图片'||record.file.project!==s.project?.id||
+     (remove&&['retired','superseded'].includes(record.lifecycle)))throw Error('请选择当前项目的已导入图片');
+  const next={...record};
+  if(remove){
+   next.imageDeletion={previousLifecycle:record.lifecycle||null};
+   next.lifecycle='retired';
+  }else{
+   if(next.imageDeletion.previousLifecycle==='active')next.lifecycle='active';
+   else delete next.lifecycle;
+   delete next.imageDeletion;
+  }
+  const draft={...s,materialRecords:{...s.materialRecords}};
+  save(draft,assets,next,base);
+  s.materialRecords=draft.materialRecords;
+ }
+ function list(s,assets=[]){const files=new Map(assets.map(a=>[a.id,a]));const rows=new Map([...legacy(s),...assets.map(a=>({...empty(a.id),title:a.name,type:infer(a),assetId:a.id,description:a.note||'',uses:a.part?[{nodeId:a.part,purpose:a.note||'',relation:''}]:[]}))].map(r=>[r.id,r]));for(const r of Object.values(s.materialRecords||{}))rows.set(r.id,structuredClone(r));const locations=new Map();
+  const removed=new Set();
+  for(const row of rows.values())if(deletedImage(row)){removed.add(row.id);removed.add(row.assetId);}
+  for(const [sourceId,source] of Object.entries(s.documentFigures||{})){
+   for(const item of source.items||[]){
+    if(!locations.has(item.assetId))locations.set(item.assetId,[]);
+    const {assetId,...position}=item;
+    locations.get(assetId).push({sourceId,name:source.name,...position});
+   }
+  }
+  return [...rows.values()].map(r=>{
+   albumView(r,removed);
+   const result={...r,file:files.get(r.assetId)||null};
+   if(locations.has(r.assetId))result.figureSources=locations.get(r.assetId);
+   if(s.documentFigures?.[r.assetId])result.figureCount=new Set(s.documentFigures[r.assetId].items.filter(x=>!removed.has(x.assetId)).map(x=>x.assetId)).size;
+   return result;
+  });
+ }
+ function version(r){const {file,updatedAt,sourceVersions,figureSources,figureCount,...d}=r;const R=typeof module!=='undefined'&&module.exports?require('./results-workspace'):ResultsWorkspace;return R.token(JSON.stringify([d,file?.sha256||'']));}
  function snapshot(s,assets=[]){
   const records=list(s,assets),byId=new Map(records.map(r=>[r.id,r])),versions=new Map();
   const token=id=>{if(!versions.has(id))versions.set(id,version(byId.get(id)||empty(id)));return versions.get(id);};
@@ -34,10 +88,10 @@ const MaterialRecords=(()=>{
   if(r.analysisIntervals.some(v=>!r.validIntervals.some(w=>v.start>=w.start&&v.end<=w.end)))throw Error('分析区间须位于已记录的有效区间内');
   if(!d.preview||!['xColumn','yColumn'].every(k=>Number.isSafeInteger(d.preview[k])&&d.preview[k]>=0&&d.preview[k]<200)||typeof d.preview.sheet!=='string'||d.preview.xIsSeconds!==undefined&&typeof d.preview.xIsSeconds!=='boolean')throw Error('预览列设置无效');
  }
- function save(s,assets,d,expectedBase,syncSources=false){validate(s,assets,d);const old=list(s,assets).find(x=>x.id===d.id);if((old?version(old):'')!==expectedBase)throw Error('材料已变化，请重新读取后合并修改');const record=structuredClone(d);delete record.file;record.sourceVersions=old?.sourceVersions||{};if(syncSources)record.sourceVersions=Object.fromEntries([...new Set([...record.relatedIds,...links(record).map(e=>e.targetId)])].map(id=>[id,version(list(s,assets).find(x=>x.id===id))]));record.updatedAt=new Date().toISOString();s.materialRecords||={};s.materialRecords[record.id]=record;return {id:record.id};}
+ function save(s,assets,d,expectedBase,syncSources=false){validate(s,assets,d);const old=list(s,assets).find(x=>x.id===d.id);if((old?version(old):'')!==expectedBase)throw Error('材料已变化，请重新读取后合并修改');const record=structuredClone(d);delete record.file;delete record.figureSources;delete record.figureCount;if(record.lifecycle!=='retired')delete record.imageDeletion;record.sourceVersions=old?.sourceVersions||{};if(syncSources){const lookup=new Map(list(s,assets).map(row=>[row.id,row]));record.sourceVersions=Object.fromEntries([...new Set([...record.relatedIds,...links(record).map(e=>e.targetId)])].map(id=>[id,version(lookup.get(id))]));}record.updatedAt=new Date().toISOString();s.materialRecords||={};s.materialRecords[record.id]=record;return {id:record.id};}
  const relationTypes=['component','preview','data','script','replaces'];
  function links(r){return r.links||[];}
- function visible(rows,{history=false,sources=false}={}){const replaced=new Set(rows.filter(r=>!['retired','superseded'].includes(r.lifecycle)).flatMap(r=>links(r).filter(e=>e.kind==='replaces').map(e=>e.targetId)));const nested=new Set(rows.filter(r=>!['retired','superseded'].includes(r.lifecycle)).flatMap(r=>links(r).filter(e=>['component','preview','data','script'].includes(e.kind)).map(e=>e.targetId)));return rows.filter(r=>(history||!['retired','superseded'].includes(r.lifecycle)&&!replaced.has(r.id))&&(sources||r.display==='main'||!nested.has(r.id)&&r.display!=='nested'));}
+ function visible(rows,{history=false,sources=false}={}){const replaced=new Set(rows.filter(r=>!['retired','superseded'].includes(r.lifecycle)).flatMap(r=>links(r).filter(e=>e.kind==='replaces').map(e=>e.targetId)));const nested=new Set(rows.filter(r=>!['retired','superseded'].includes(r.lifecycle)).flatMap(r=>links(r).filter(e=>['component','preview','data','script'].includes(e.kind)).map(e=>e.targetId)));return rows.filter(r=>history&&deletedImage(r)||(history||!['retired','superseded'].includes(r.lifecycle)&&!replaced.has(r.id))&&(sources||r.display==='main'||!nested.has(r.id)&&r.display!=='nested'));}
  const originalValidate=validate;
  validate=function(s,assets,d){originalValidate(s,assets,d);if(d.lifecycle!==undefined&&!['active','retired','superseded'].includes(d.lifecycle))throw Error('素材状态无效');if(d.display!==undefined&&!['auto','main','nested'].includes(d.display))throw Error('展示方式无效');if(d.links!==undefined&&(!Array.isArray(d.links)||d.links.length>300))throw Error('素材关系无效');if(d.coverId&&!links(d).some(e=>e.kind==='preview'&&e.targetId===d.coverId))throw Error('封面须选择已关联的数据预览');const rows=list(s,assets),seen=new Set();for(const e of links(d)){if(!relationTypes.includes(e.kind)||typeof e.label!=='string'||e.label.length>500||e.targetId===d.id||!rows.some(r=>r.id===e.targetId))throw Error('素材关系类型或目标无效');const key=e.kind+':'+e.targetId;if(seen.has(key))throw Error('素材关系重复');seen.add(key);}const graph=new Map(rows.map(r=>[r.id,links(r).filter(e=>e.kind!=='replaces').map(e=>e.targetId)]));graph.set(d.id,links(d).filter(e=>e.kind!=='replaces').map(e=>e.targetId));const active=new Set(),done=new Set();function visit(id){if(active.has(id))throw Error('组成和生成关系不能循环引用');if(done.has(id))return;active.add(id);for(const child of graph.get(id)||[])visit(child);active.delete(id);done.add(id);}visit(d.id);};
  // Only selected figures and their component materials are relevant to prose writing.
@@ -70,6 +124,6 @@ const MaterialRecords=(()=>{
   if(notes.size)packet.figureWritingNotes=[...notes.values()];
   return packet;
  }
- return {attachWritingNotes,types,infer,empty,list,version,snapshot,packet,validate,save,legacy,relationTypes,links,visible};
+ return {deletedImage,setImageDeleted,attachWritingNotes,types,infer,empty,list,version,snapshot,packet,validate,save,legacy,relationTypes,links,visible};
 })();
 if(typeof module!=='undefined')module.exports=MaterialRecords;

@@ -25,7 +25,7 @@ async function parse(file,upload){
   return {document,files,bytes,sha256:hash(bytes),name:path.basename(real)};
  }finally{const resolved=path.resolve(dir);if(path.dirname(resolved)===path.resolve(os.tmpdir())&&path.basename(resolved).startsWith('xuzhang-docx-'))fs.rmSync(resolved,{recursive:true,force:true});}
 }
-function token(id,revision,p){return hash(JSON.stringify([id,revision,p.sha256,hash(fs.readFileSync(path.join(__dirname,'parse-paper-docx.py')))]));}
+function token(id,revision,p){return hash(JSON.stringify([id,revision,p.sha256,hash(fs.readFileSync(path.join(__dirname,'parse-paper-docx.py'))),hash(fs.readFileSync(path.join(__dirname,'figure_scope.py')))]));}
 function blockers(s,p){const b=[];
  if(s.importedDocument&&s.importedDocument.sha256!==p.sha256)b.push('项目已有另一份导入正文；请使用新项目，避免覆盖既有批注和关联');
  if(!s.importedDocument&&(Object.keys(s.manuscript?.edits||{}).length||s.comments?.length||Object.keys(s.overrides||{}).length||s.colors?.length||Object.keys(s.blueprint?.drafts||{}).length||s.project?.input?.内容?.some(n=>n.草稿?.trim())))b.push('项目已有正文或批注编辑，请使用空白论文项目');
@@ -74,6 +74,16 @@ async function commit(store,a,upload){
    Object.assign(old,{imageUses:d.imageUses,missingImages:d.missingImages,imageImportVersion:2});
    for(const k of ['images','sourceImages','uniqueImages','missingImages','uncaptionedImages','figures'])old.counts[k]=d.counts[k];
   }else s.importedDocument=p.document;
+  const uses=p.document.imageUses.filter(x=>x.assetId);
+  if(uses.length){
+   const order=new Map(p.document.paragraphs.map((b,i)=>[b.id,i+1]));
+   const items=uses.map(x=>({assetId:x.assetId,kind:'image',
+    locator:[x.section,order.has(x.paragraph)?'正文第 '+order.get(x.paragraph)+' 段':x.paragraph].filter(Boolean).join(' · '),
+    caption:[x.caption||x.figure,x.subcaption].filter(Boolean).join(' · ')}));
+   s.documentFigures={...s.documentFigures,manuscript:{name:p.name,sha256:p.sha256,items,warnings:p.document.importWarnings.slice(0,35)}};
+   const ids=[...new Set(items.map(i=>i.assetId))];
+   if(ids.length>=3)require('./image-albums').create(s,store.assets(a.projectId),[{title:'文内图 · '+path.parse(p.name).name.slice(0,99),ids}]);
+  }
   s.events.unshift({time:new Date().toISOString(),text:'导入Word正文及导师批注：'+p.name+'；批注待处理，未代为确认'});
  });
  return {...r,...summary(p),originalPreserved:true,originalUrl:'/api/paper-docx-original?'+new URLSearchParams({project:a.projectId,sha:p.sha256}),message:'正文及原位批注已导入，刷新项目查看；正式分页与修订原貌以原Word为准'};

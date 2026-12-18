@@ -1,0 +1,13 @@
+const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
+const code=fs.readFileSync(require.resolve('../paper-workspace.js'),'utf8'),listeners={},modal={close(){this.open=false},showModal(){this.open=true}},buttons=[{},{}];let saved=0,key='project-A';
+const s={comments:[{id:'W1',author:'导师'},{id:'W2',author:'导师'},{id:'N1',author:'我'}],overrides:{}};
+const ctx={PaperPresets:require('../paper-presets'),softwareProject:()=>false,state:s,pw:{authors:{}},selected:null,pwKey:()=>key,allComments:()=>s.comments.map(c=>({...c,...s.overrides[c.id]})).filter(c=>!c.deletedAt),$ :()=>modal,pwBatchPanel(){},btn:()=>'',save(){saved++},toast(){},document:{addEventListener(type,fn){const previous=listeners[type];listeners[type]=e=>{previous?.(e);fn(e)}},querySelectorAll:()=>buttons}};
+vm.createContext(ctx);vm.runInContext(code.slice(code.indexOf('let pwBatch='),code.indexOf('function pwBatchPanel'))+'\n'+code.slice(code.indexOf('function pwRole'),code.indexOf('function pwLeft'))+'\n'+code.slice(code.indexOf('// Batch selection is transient')),ctx);
+const click=(action,role)=>listeners.click({target:{closest:selector=>selector.includes("mark-lesson")?null:({dataset:{action,role}})}}),ids=()=>Array.from(vm.runInContext('pwBatchState().ids',ctx));
+click('pw-batch-toggle');click('pw-batch-all','mentor');assert.deepEqual(ids(),['W1','W2']);click('pw-batch-delete');assert(modal.open);click('pw-batch-confirm');assert.equal(saved,1);assert(s.overrides.W1.deletedAt&&s.overrides.W2.deletedAt);assert(!s.overrides.N1);assert.equal(ctx.allComments().length,1);
+click('pw-batch-all','mine');assert.deepEqual(ids(),['N1']);click('pw-batch-delete');key='project-B';click('pw-batch-confirm');assert.equal(saved,1);assert(!s.overrides.N1);assert.equal(ids().length,0);
+listeners.change({target:{dataset:{pwBatchId:'N1'},checked:true}});assert(buttons.every(b=>b.textContent==='删除所选（1）'&&!b.disabled));click('pw-batch-clear');assert.equal(ids().length,0);
+assert(code.includes('data-role="${role}"'));assert(code.includes("${batch.active?`<label class=\"pw-batch-check\""));
+console.log('PASS actual UI handlers: mentor-only select all, multiple deletion, own comment preserved, project-switch cancellation, both button counts, clear.');
+listeners.click({target:{closest:selector=>selector.includes('mark-lesson')?null:({dataset:{action:'pw-batch-single',id:'N1'}})}});assert(modal.open);assert.deepEqual(Array.from(modal.pwBatchDelete.ids),['N1']);assert(!s.overrides.N1);click('pw-batch-confirm');assert(s.overrides.N1.deletedAt);assert.equal(saved,2);
+console.log('PASS single quick deletion: explicit confirmation and only target deleted.');

@@ -31,7 +31,7 @@ function frameOverview(){
    <small>${paragraphs.length?paragraphs.length+' 段 · ':''}${written.has(id)?'已有成稿':'尚无成稿'}</small></summary>
    <div class="outline-detail">${frameText('要建立的认识',b.recognition)}${frameText('展开顺序',b.order)}${frameText('材料与图表',b.materials)}${frameText('章节衔接',b.transitions)}
    ${paragraphs.map((p,j)=>`<section class="frame-paragraph"><h3>第 ${j+1} 段 · ${esc(p.purpose||'任务待定')}</h3>
-    ${['claim','evidence','sequence','stop','next'].map(k=>p[k]?`<p><b>${WritingBrief.paragraphFields[k]}</b>　${esc(p[k])}</p>`:'').join('')}
+    ${['claim','evidence','useRole','caseIds','sequence','stop','next'].map(k=>p[k]?`<p><b>${WritingBrief.paragraphFields[k]}</b>　${esc(p[k])}</p>`:'').join('')}
     ${PaperConclusions.ids(p.conclusionIds).map(k=>frameLink(k)).join('')}</section>`).join('')}
    <div class="actions">${frameEdit(id,'进入本章写作方案')}</div></div></details>`;
  }).join('')}</div>`;
@@ -42,13 +42,15 @@ function frameLink(id){
 function frameBadge(status){return `<span class="frame-state ${status}">${PaperConclusions.labels[status]}</span>`;}
 function frameRelations(){
  const D=PaperConclusions,rows=D.graph(state),review=rows.filter(r=>r.status==='review'||r.uses.some(u=>u.status==='review')).length;
+ const issues=D.audit(state);
  const related=list=>list.map(frameLink).join(' ');
  return `<div class="frame-row"><p>${rows.length} 条结论 · ${review} 条需复核</p>
   <button type="button" data-finding-edit="">添加结论</button></div>
+  ${issues.length?`<details class="frame-card"><summary>跨章核对 · ${issues.length} 项</summary>${issues.map(x=>`<p>${esc(x.message)}</p>`).join('')}</details>`:''}
   <div data-findings>${rows.map(r=>`<article class="frame-card" data-finding="${esc(r.id)}">
    <div class="frame-row"><span><b>${esc(r.id)}</b>　${frameBadge(r.status)}</span><button type="button" data-finding-edit="${esc(r.id)}">核对与编辑</button></div>
    ${r.question?`<p class="muted">${esc(r.question)}</p>`:''}<h2>${esc(r.claim)}</h2>
-   <div class="outline-detail">${frameText('证据与观察',r.evidence)}${frameText('图表安排',r.figures)}
+   <div class="outline-detail">${frameText('证据与观察',r.evidence)}${frameText('图表安排',r.figures)}${seriesLink(r.runId)}
    ${r.materialIds?.length?frameText('素材记录',r.materialIds.map(id=>state.materialRecords?.[id]?.title||id).join('、')):''}
    ${r.dependsOn?.length?`<section><h3>依据的结论</h3>${related(r.dependsOn)}</section>`:''}
    ${r.downstream.length?`<section><h3>影响的结论</h3>${related(r.downstream)}</section>`:''}</div>
@@ -80,6 +82,7 @@ function frameForm(host,id){
   <label>结论编号<input name="id" maxlength="60" placeholder="如 C1" required value="${esc(id)}" ${id?'readonly':''}></label>
   ${Object.entries(fields).map(([k,t])=>{
    if(k==='status')return '';
+   if(k==='runId')return seriesSelector(doc.runId);
    if(k==='dependsOn'||k==='materialIds')return `<label>${t}<input name="${k}" placeholder="${k==='dependsOn'?'如 C1, C2':'素材记录编号，多个用逗号分隔'}" value="${esc((doc[k]||[]).join(', '))}"></label>`;
    return `<label>${t}<textarea name="${k}" rows="2" maxlength="5000" ${k==='claim'?'required':''}>${esc(doc[k]||'')}</textarea></label>`;
   }).join('')}<p role="status"></p><div class="actions"><button type="submit" class="primary">确认并保存结论</button><button type="button" data-frame-cancel>取消</button></div>`;

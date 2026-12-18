@@ -176,12 +176,24 @@ const MaterialCardGroups=(()=>{
     else if(image===undefined&&data&&!data.scripts.size)script(data,item);
    }
   }
+  // A photo album is a fileless record with an explicit cover. Ordinary
+  // composite figures keep their independent source cards.
+  const albums=new Map(),albumMembers=new Set();
+  for(const item of active){
+   const r=item.record;
+   if(!isImage(item)||r.assetId||!r.galleryCoverId)continue;
+   const members=[...item.components].filter(p=>isImage(p)&&p.record.file);
+   albums.set(item,(members.find(p=>p.id===r.galleryCoverId)||members[0])?.record);
+   for(const member of members)albumMembers.add(member);
+  }
   const shown=new Set(options.history?list:active);
   const mounted=new Set();
   const originals=items=>unique(items).map(item=>item.record);
   for(const item of shown){
    if(isScript(item))continue;
    const record=item.record;
+   if(record.galleryCoverId&&record.lifecycle==='retired'&&!(record.links||[]).some(e=>e.kind==='component'))continue;
+   if(!options.sources&&albumMembers.has(item)&&record.display!=='main')continue;
    if(!options.sources&&nestedData.has(item)&&record.display!=='main')continue;
    if(isImage(item)&&!protectedImage(item)&&generated.has(item))continue;
    // A recognized plot whose source cannot be located still has a visible
@@ -202,9 +214,10 @@ const MaterialCardGroups=(()=>{
    }
    for(const image of images)scripts.push(...image.scripts);
    const previews=originals(images),data=originals(sources.filter(r=>r!==item)),components=originals(parts);
-   const category=type==='数据'?dataGroup(record,previews):composites.has(item)?'组合图':photos.has(item)?'实体图':type;
+   const category=albums.has(item)?'图集':type==='数据'?dataGroup(record,previews):composites.has(item)?'组合图':photos.has(item)?'实体图':type;
    const card={id:item.id,type,title:label(record),record,category,groupingKey:category,missingData,
     previews,data,components,scripts:originals(scripts),records:originals([item,...sources,...images,...parts,...scripts])};
+   if(albums.has(item)){card.album=true;card.cover=albums.get(item);}
    cards.push(card);byId.set(item.id,card);
    for(const s of scripts)mounted.add(s);
   }

@@ -3,7 +3,7 @@ const PaperConclusions=(()=>{
  const server=typeof module!=='undefined'&&module.exports;
  const brief=()=>server?require('./writing-brief'):WritingBrief;
  const hash=value=>(server?require('./results-workspace'):ResultsWorkspace).token(JSON.stringify(value));
- const itemFields={question:'研究问题',claim:'结论',evidence:'证据与观察',figures:'图表',dependsOn:'前置结论',materialIds:'关联素材',status:'状态'};
+ const itemFields={runId:'计算版本',question:'研究问题',claim:'结论',evidence:'证据与观察',figures:'图表',dependsOn:'前置结论',materialIds:'关联素材',status:'状态'};
  const labels={confirmed:'已确认',review:'待复核'};
  const unique=xs=>[...new Set(xs)];
  const ids=text=>unique((text||'').split(/[、,，\s]+/u).filter(Boolean));
@@ -33,7 +33,7 @@ const PaperConclusions=(()=>{
    checkFields(fields,itemFields);
    if(acceptedVersion!==undefined&&(typeof acceptedVersion!=='string'||acceptedVersion.length>128))throw Error('确认版本无效');
    if(item.status!=='confirmed'||!item.claim?.trim())throw Error('只保存已确认的结论');
-   if(!item.evidence?.trim()&&!item.materialIds?.length)throw Error('确认结论需要注明证据出处');
+   if(!item.evidence?.trim()&&!item.materialIds?.length&&!item.runId)throw Error('确认结论需要注明证据出处');
    all.set(id,item);
   }
   const active=new Set(),done=new Set();
@@ -55,6 +55,10 @@ const PaperConclusions=(()=>{
    const deps=(r.dependsOn||[]).map(get);
    // Only registered project metadata is considered. Never open an original file.
    const sources=(r.materialIds||[]).map(k=>s.materialRecords?.[k]||null);
+   if(r.runId){
+    const run=s.paperRuns?.find(x=>x.id===r.runId);
+    for(const file of run?.files||[])sources.push(s.materialRecords?.[file.assetId]||null);
+   }
    const version=hash([body,deps.map(x=>x.version),sources]);
    const withdrawn=sources.some(x=>x&&['retired','superseded'].includes(x.lifecycle));
    const status=(withdrawn||deps.some(x=>x.status!=='confirmed')||version!==acceptedVersion?'review':'confirmed');
@@ -74,6 +78,8 @@ const PaperConclusions=(()=>{
    let item=d.items.find(x=>x.id===id);
    if(!item){item={id,question:'',claim:'',evidence:'',figures:'',dependsOn:[],materialIds:[]};d.items.push(item);}
    Object.assign(item,values);
+   if(item.runId&&!s.paperRuns?.some(x=>x.id===item.runId))throw Error('当前项目没有此计算版本');
+   if(!item.runId)delete item.runId;
   }
   validate(d);
   // Changing a finding never implicitly approves the reasoning downstream of it.
@@ -114,10 +120,39 @@ const PaperConclusions=(()=>{
   return graph(s).filter(r=>r.uses.some(u=>u.nodeId===nodeId)).map(r=>{
    const uses=r.uses.filter(u=>u.nodeId===nodeId);
    const ref={id:r.id,status:uses[0].status,paragraphs:uses.map(u=>u.paragraph)};
-   return ref.status==='confirmed'?{...ref,claim:r.claim,evidence:r.evidence,figures:r.figures,dependsOn:r.dependsOn,materialIds:r.materialIds}:ref;
+   return ref.status==='confirmed'?{...ref,...(r.runId?{runId:r.runId}:{}),claim:r.claim,evidence:r.evidence,figures:r.figures,dependsOn:r.dependsOn,materialIds:r.materialIds}:ref;
   });
  }
+ function audit(s){
+  const issues=[],seen=new Map(),cases=s.paperDesign?.experiment?.rows;
+  const clean=x=>(x||'').normalize('NFKC').toLowerCase().replace(/[\s，。,.、]/gu,'');
+  const norm=x=>clean(x).replace(/^(case|工况)/,'');
+  const valid=new Set((cases||[]).map(c=>norm(String(c.no))));
+  for(const n of s.blueprint.nodes.filter(n=>!n.mergedInto)){
+   const b=brief(),rows=b.paragraphs(b.read(s,n.id));
+   for(const [i,p] of rows.entries()){
+    const at={nodeId:n.id,paragraph:i+1,title:n.part||n.title},loc=at.title+'第'+at.paragraph+'段';
+    const idsHere=ids(p.caseIds),missing=idsHere.filter(x=>!valid.has(norm(x)));
+    if(cases?.length&&missing.length)issues.push({...at,kind:'cases',message:loc+'引用了工况表没有的编号 '+missing.join('、')+'。核对表格与数据版本。'});
+    if(p.purpose&&!p.stop?.trim())issues.push({...at,kind:'stop',message:loc+'尚未标记完成任务后在哪里结束。'});
+    for(const id of ids(p.conclusionIds)){
+     const group=seen.get(id)||[];
+     const main=p.useRole==='主要展开';
+     const key=JSON.stringify([p.purpose,p.evidence,p.claim,p.useRole].map(clean).concat(idsHere.map(norm).sort()));
+     const match=group.find(x=>x.nodeId!==n.id&&((main&&x.main)||(p.claim?.trim()&&p.purpose?.trim()&&x.key===key)));
+     if(match)issues.push({...at,kind:'repeat',id,other:match.nodeId,message:loc+'与'+match.loc+'可能重复展开 '+id+'。保留一处详述，其余说明新的比较或归纳目的。'});
+     group.push({...at,loc,key,main});seen.set(id,group);
+    }
+   }
+  }
+  for(const row of graph(s)){
+   const uses=seen.get(row.id)||[];
+   if(uses.length>1&&!uses.some(u=>u.main))issues.push({kind:'owner',nodeId:uses[0].nodeId,message:row.id+' 被多处引用，请指定主要展开位置。'});
+   if(row.status==='review'||row.uses.some(u=>u.status==='review'))issues.push({kind:'version',id:row.id,nodeId:row.uses.find(x=>x.status==='review')?.nodeId,message:row.id+' 的证据或引用版本待复核。'});
+  }
+  return issues;
+ }
  const usesText=r=>r.uses.map(u=>u.title+'第'+u.paragraph+'段'+(u.status==='review'?'（待复核）':'')).join('、');
- return {itemFields,labels,ids,validate,patch,bind,graph,usesText,compose};
+ return {audit,itemFields,labels,ids,validate,patch,bind,graph,usesText,compose};
 })();
 if(typeof module!=='undefined'&&module.exports)module.exports=PaperConclusions;

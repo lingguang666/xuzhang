@@ -41,6 +41,19 @@ assert(!view.byId.has('old'));
 assert(G.build(testRows,{},{history:true}).byId.has('old'));
 assert.equal(JSON.stringify(testRows),snapshot,'projection must not modify saved records');
 
+// Album members keep their files, order, and search targets, with one card.
+const albumRows=rows([file('first','001.jpg'),file('last','002.jpg'),file('extra','003.jpg')]);
+albumRows.push({...M.empty('album'),type:'图片',title:'实验照片',galleryCoverId:'last',
+ links:[link('component','first'),link('component','last')]});
+const gallery=G.build(albumRows);
+assert.deepEqual(ids(gallery.cards),['extra','album']);
+assert.equal(gallery.byId.get('first').id,'album');
+assert.equal(gallery.byId.get('album').cover.id,'last');
+assert.deepEqual(ids(gallery.byId.get('album').components),['first','last']);
+assert.equal(G.build(albumRows,{}, {sources:true}).cards.length,4);
+assert.equal(G.build(albumRows.slice(0,1).concat(albumRows[3])).cards[0].cover.id,'first');
+assert.deepEqual(ids(G.build(albumRows.map(r=>r.id==='album'?{...r,lifecycle:'retired'}:r)).cards),['first','last','extra']);
+
 const sourceRows=rows([
  file('src','气体浓度.xls'),file('img','气体实验绘图.png'),file('code','制图.py'),
  file('missing','无原始文件.png'),file('photo','设备曲线.png'),file('mix','图组三.png'),
@@ -119,3 +132,41 @@ console.log('PASS card groups: shared data and previews, scripts, photos, compos
 const oldReference=G.build(rows([file('old-doc','实验笔记.docx',{category:'参考资料'}),file('orig','文献.PDF',{category:'其他'})]));
 assert.equal(oldReference.byId.get('old-doc').type,'其他');
 assert.equal(oldReference.byId.get('orig').type,'文献');
+
+// Deleting is scoped to this project's presentation. The original album, its
+// sections, source locator and manuscript references remain reversible.
+{
+ const project='p-0000000000000456';
+ const assets=['a','b','c'].map(x=>file('a-'+x.repeat(16),x+'.jpg',{project}));
+ const [a,b,c]=ids(assets),id='m-album-0001';
+ const source={...M.empty(id),type:'图片',title:'原图',galleryCoverId:a,
+  gallerySections:{[a]:'第一组',[c]:'第二组'},links:[a,b,c].map(k=>link('component',k))};
+ const s={project:{id:project},materialRecords:{[id]:structuredClone(source)},
+  documentFigures:{manuscript:{name:'主稿',items:[{assetId:a,locator:'正文第 3 段'}]}},
+  importedDocument:{imageUses:[{assetId:a,paragraph:'p0003'}]}};
+ const view=()=>G.build(M.list(s,assets));
+ const base=k=>M.packet(s,assets,k).expectedBase;
+ const remove=k=>M.setImageDeleted(s,assets,k,base(k),true);
+ const restore=k=>M.setImageDeleted(s,assets,k,base(k),false);
+ const first=base(a);
+ assert.throws(()=>M.setImageDeleted(s,assets,a,'old',true),/变化/);
+ assert.throws(()=>M.setImageDeleted({...s,project:{id:'other'}},assets,a,first,true),/当前项目/);
+ remove(a);
+ assert.equal(view().byId.get(id).cover.id,b);
+ assert.equal(view().byId.get(id).record.gallerySections[b],'第一组');
+ assert(!M.visible(M.list(s,assets)).some(r=>r.id===a));
+ assert(M.visible(M.list(s,assets),{history:true}).some(r=>r.id===a));
+ assert.throws(()=>M.setImageDeleted(s,assets,a,first,true),/变化/);
+ remove(b);remove(c);
+ assert.equal(view().cards.length,0);
+ assert.deepEqual(ids(G.build(M.list(s,assets),s,{history:true}).cards),[a,b,c]);
+ assert.deepEqual(s.materialRecords[id],source);
+ restore(c);restore(b);restore(a);
+ assert.equal(base(a),first);
+ assert.equal(view().byId.get(id).cover.id,a);
+ assert.deepEqual(ids(view().byId.get(id).components),[a,b,c]);
+ assert.deepEqual(view().byId.get(id).record.gallerySections,source.gallerySections);
+ assert.equal(M.packet(s,assets,a).record.figureSources[0].locator,'正文第 3 段');
+ assert.equal(s.importedDocument.imageUses[0].assetId,a);
+ console.log('PASS reversible image deletion, stale and foreign project guards, empty albums and headings');
+}

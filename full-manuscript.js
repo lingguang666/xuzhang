@@ -2,7 +2,7 @@
 const FullManuscript=(()=>{
  const engine=()=>typeof module!=='undefined'&&module.exports?require('./results-workspace'):ResultsWorkspace;
  function isAbstract(n){return /摘要|\babstract\b/i.test([n.title,n.part].filter(Boolean).join(' '));}
- function entries(s){const out=[];for(const n of s.blueprint?.nodes||[]){if(n.mergedInto)continue;const w=s.paperWorkflow?.nodes?.[n.id]||{},rows=[];
+ function entries(s,{includeArchived=false}={}){const out=[];for(const n of s.blueprint?.nodes||[]){if(n.mergedInto&&!includeArchived)continue;const w=s.paperWorkflow?.nodes?.[n.id]||{},rows=[];
  const add=(section,path,title)=>{let d=w;for(const k of path)d=d?.[k];if(typeof d?.draft==='string')rows.push({nodeId:n.id,sectionId:section,title:title||section||n.title||n.part,path,text:d.draft});};
  if(w.resultsConfig){const ids=new Set();for(const t of w.resultsConfig.sections||[]){if(t.enabled===false)continue;ids.add(t.id);if(w.sectionManuscripts?.[t.id])add(t.id,['sectionManuscripts',t.id,'document'],t.title);else if(!w.resultsSections?.chapter?.manuscript?.draft)add(t.id,['resultsSections',t.id,'manuscript'],t.title);}for(const id of Object.keys(w.sectionManuscripts||{}))if(!ids.has(id)&&!w.resultsConfig.sections?.some(t=>t.id===id&&t.enabled===false))add(id,['sectionManuscripts',id,'document']);if(!rows.length)add('',['resultsSections','chapter','manuscript']);
  }else{for(const id of Object.keys(w.compositionWorkflow?.sections||{}).sort((a,b)=>a.localeCompare(b,undefined,{numeric:true})))add(id,['compositionWorkflow','sections',id,'document']);if(!rows.length){if(w.introManuscript)add('',['introManuscript']);else if(w.methodsManuscript)add('',['methodsManuscript']);}}

@@ -145,7 +145,8 @@ def exercise(browser, base):
             check_download(page, '[data-action=ps-export][data-format=docx]', ["讲稿修订"], rejected)
         elif template == "paper-research":
             check_copy(page, "#fm-I-0 .mp-preview", "样品升温。", "偏冷")
-            check_download(page, '[data-action=fm-export-word]', ["升温", "文献新版"],
+            page.locator('.main>header [data-action=wh-open]').click()
+            check_download(page, '#modal [data-action=fm-export-word]', ["升温", "文献新版"],
                            ["偏冷", "中间稿", "整段移除", "文献原版"])
         page.locator('aside.nav [data-action=wl-chapter][data-node="I-0"]').click()
         page.locator('[data-action=wl-tab][data-tab=content]').first.click()

@@ -6,11 +6,11 @@
       "nav/assets": 1, "nav/blueprint": 1
     },
     "document": {
-      "org-outline": 1, "ps-mode": 1, "wh-open": 1, "wh-preview": 1, "wh-restart": 1,
+      "org-outline": 1, "wh-open": 1, "wh-preview": 1, "wh-restart": 1,
       "wl-chapter/I-0": 1, "wl-chapter/I-1": 1, "wl-chapter/I-2": 1, "wl-references": 1, "wl-rules": 1
     },
     "paper": {
-      "fm-export-word": 1, "studio-language": 1,
+      "studio-language": 1,
       "wl-chapter/I-3": 1, "wl-chapter/I-4": 1
     },
     "sixChapters": {"wl-chapter/I-5": 1},
@@ -18,7 +18,7 @@
     "materials": {"mat-check": 1, "mat-link": 1, "mat-new": 1},
     "discussion": {"ma-discuss": 1},
     "paperComments": {
-      "comment": 1, "docx-open": 1, "mark-lesson": 1, "pw-batch-single": 1, "pw-batch-toggle": 3, "wl-navigation": 1
+      "comment": 1, "mark-lesson": 1, "pw-batch-single": 1, "pw-batch-toggle": 3, "wl-navigation": 1
     },
     "note": {"pw-note": 1},
     "paperHome": {"SELECT": 1, "SUMMARY": 7, "TEXTAREA": 1},
@@ -27,19 +27,19 @@
     "desktopHandles": {"BUTTON/拖动调宽，方向键微调": 2},
     "plan": {
       "ad-add": 1, "ad-discard": 1, "ad-export": 1, "ad-save": 1, "ad-sync": 1, "ad-undo": 1,
-      "wl-legacy-plan": 1, "wl-save-brief": 2, "BUTTON": 4, "SELECT": 14, "SUMMARY": 15, "TEXTAREA": 39
+      "wl-legacy-plan": 1, "wl-save-brief": 1, "BUTTON": 5, "SELECT": 14, "SUMMARY": 16, "TEXTAREA": 39
     },
     "content": {"fm-edit": 1, "BUTTON": 2, "SELECT": 15, "SUMMARY": 8, "TEXTAREA": 15},
     "preview": {
-      "annotate": 1, "fm-edit-title": 1, "fm-edit": 2, "pw-focus": 1, "pw-view": 2,
+      "annotate": 1, "fm-edit-title": 1, "fm-edit": 2, "pw-focus": 1, "pw-view": 2, "pw-toggle": 1,
       "BUTTON": 2, "SELECT": 14, "SUMMARY": 8, "TEXTAREA": 14
     },
     "assets": {
       "asset-index-list": 1, "mat-new": 1, "mat-refresh": 1,
-      "BUTTON": 2, "INPUT": 4, "SELECT": 4, "SUMMARY": 3, "TEXTAREA": 1
+      "BUTTON": 2, "INPUT": 5, "SELECT": 4, "SUMMARY": 3, "TEXTAREA": 1
     },
     "general": {
-      "docx-open": 1, "fm-export-word": 1, "pw-batch-toggle": 2, "wl-navigation": 1,
+      "pw-batch-toggle": 2, "wl-navigation": 1,
       "SELECT": 1, "SUMMARY": 4
     },
     "slides": {

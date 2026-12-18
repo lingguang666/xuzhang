@@ -15,7 +15,11 @@ function validateState(id,s){
  if(s.thoughtMap){require('./thought-map').validate(s.thoughtMap.document);if(!Array.isArray(s.thoughtMap.history)||!Array.isArray(s.thoughtMap.proposals))throw error('思路记录无效');for(const p of s.thoughtMap.proposals)require('./thought-map').validate(p.document);}
  for(const n of Object.values(s.paperWorkflow?.nodes||{}))if(n.researchJudgment){require('./research-judgment').validate(n.researchJudgment.document);if(!Array.isArray(n.researchJudgment.history))throw error('研判历史无效');}
  if(s.presentation)require('./presentation-workspace').validate(s,s.presentation);
- if(s.paperConclusions!==undefined)require('./paper-conclusions').validate(s.paperConclusions);
+ if(s.paperConclusions!==undefined){
+  require('./paper-conclusions').validate(s.paperConclusions);
+  if(s.paperConclusions.items.some(item=>item.runId&&!s.paperRuns?.some(run=>run.id===item.runId)))throw error('结论关联的计算版本无效');
+ }
+ if(s.paperDesign!==undefined)require('./paper-design').validate(s);
  if(s.paperStudio!==undefined)require('./paper-studio').validate(s.paperStudio);
  if(s.terminology!==undefined)require('./terminology').validate(s.terminology);
  if(s.paper)paperPresets.validate(s.paper);
@@ -82,6 +86,7 @@ function openStore(root,{sourceFile,skipLegacyImport=false}={}){
  const get=active;
  const validateMaterials=(id,s)=>{const assets=db.prepare('SELECT body FROM assets WHERE project_id=?').all(s.assetsProject||id).map(r=>JSON.parse(r.body));for(const [key,r] of Object.entries(s.materialRecords||{})){if(key!==r.id)throw error('材料编号与记录不一致');require('./material-records').validate(s,assets,r);}};
  const put=(id,s,revision,origin,batch)=>{const prior=get(id);
+ if(prior&&origin==='mcp'&&batch)require('./paper-design').guardCitations(prior.state,s);
  if(prior)require('./writing-brief').guard(prior.state,s,origin==='edit');
  let beforeSource={},afterSource={};try{if(prior)beforeSource=relations.sourceFor({db},prior.state);afterSource=relations.sourceFor({db},s)}catch{}require('./comment-feed').stamp(prior?.state,s,beforeSource,afterSource,revision);
   if(prior)require("./paper-rule-trace").record(db,id,prior.state,s,revision,origin);
